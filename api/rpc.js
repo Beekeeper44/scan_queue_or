@@ -1,0 +1,85 @@
+// Single RPC endpoint. Function names match the old Apps Script backend,
+// so the UI logic carried over unchanged.
+const mb = require('../lib/metabase');
+const db = require('../lib/db');
+
+const DEFAULT_SCANNERS = [
+  'Connor Kangas', 'Aida Serratos', 'Colin Nichols', 'Garrett Woffinden', 'Eli Myers', 'Daniel Beaton', 'Marissa Figueroa', 'Jose De Los Santos', 'Joseph Carver', 'Jessica Hughes', 'Trevor Hunt', 'KC Johnson', 'Jackie Portillo', 'Dominic Pipkin', 'Isaiah Bird', 'Caleb McLean', 'EOD'
+];
+const SCANNERS = process.env.SCANNERS
+  ? process.env.SCANNERS.split(',').map(s => s.trim()).filter(Boolean)
+  : DEFAULT_SCANNERS;
+const PIPELINE_SLABPACK = ['slabpack_grade_and_vault'];
+const PIPELINE_CUSTOMERS = ['grade_and_vault_paid', 'grade_and_return_paid', 'grade_and_vault_promo', 'grade_and_return_promo'];
+
+async function getWorkflowData() {
+  const [orders, rows] = await Promise.all([mb.fetchOrders(), db.getAll()]);
+  const assignments = {}, priorities = {}, done = {};
+  const seen = {};
+  orders.forEach(o => { seen[o.order_number] = true; });
+  rows.forEach(r => {
+    assignments[r.order_number] = r.scanner;
+    if (r.priority) priorities[r.order_number] = r.priority;
+    if (r.done) done[r.order_number] = true;
+    // Assigned orders that dropped out of the Metabase question stay visible
+    // from their saved snapshot, the way they stayed in the old master sheet.
+    if (!seen[r.order_number] && r.snapshot) {
+      orders.push(Object.assign({}, r.snapshot, { order_number: r.order_number, stale: true }));
+      seen[r.order_number] = true;
+    }
+  });
+  const kinds = {};
+  orders.forEach(o => { if (o.order_kind) kinds[o.order_kind] = true; });
+  const allKinds = Object.keys(kinds).sort();
+  return {
+    orders, scanners: SCANNERS, allKinds,
+    slabpackKinds: allKinds.filter(k => PIPELINE_SLABPACK.includes(k)),
+    customerKinds: allKinds.filter(k => PIPELINE_CUSTOMERS.includes(k)),
+    otherKinds: allKinds.filter(k => !PIPELINE_SLABPACK.includes(k) && !PIPELINE_CUSTOMERS.includes(k)),
+    assignments, priorities, done,
+    questionId: mb.QID, fetchedAt: new Date().toISOString()
+  };
+}
+
+const FNS = {
+  getWorkflowData,
+  assignOrders: async (nums, scanner, snaps) => {
+    if (!SCANNERS.includes(scanner)) throw new Error('Unknown scanner: ' + scanner);
+    return { success: true, added: await db.assign(nums || [], scanner, snaps) };
+  },
+  reassignOrder: async (on, from, to) => {
+    const n = await db.reassign(on, from, to);
+    if (!n) return { error: 'Order not found for ' + from };
+    return { success: true };
+  },
+  bulkReassignOrders: async (moves, to) => ({ success: true, moved: await db.bulkReassign(moves || [], to) }),
+  unassignOrders: async (nums) => ({ success: true, removed: await db.unassign(nums || []) }),
+  unassignScanner: async (s) => ({ success: true, removed: await db.unassignScanner(s) }),
+  setPriority: async (on, p) => {
+    if (p && !['p1', 'p2', 'p3'].includes(p)) throw new Error('Bad priority');
+    if (!(await db.setPriority(on, p))) return { error: 'Order not found in assignments' };
+    return { success: true };
+  },
+  setDone: async (on, d) => {
+    if (!(await db.setDone(on, d))) return { error: 'Order not found in assignments' };
+    return { success: true };
+  },
+  removeAllAssignments: async () => ({ success: true, removed: await db.removeAll() })
+};
+
+module.exports = async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });
+  const pass = process.env.APP_PASSWORD;
+  if (pass && req.headers['x-app-pass'] !== pass) return res.status(401).json({ ok: false, error: 'Password required' });
+  if (!mb.configured() || !db.configured()) return res.status(200).json({ demo: true });
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+  const fn = FNS[body && body.fn];
+  if (!fn) return res.status(400).json({ ok: false, error: 'Unknown function' });
+  try {
+    const result = await fn.apply(null, Array.isArray(body.args) ? body.args : []);
+    res.status(200).json({ ok: true, result });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+};
