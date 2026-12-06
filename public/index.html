@@ -983,8 +983,7 @@ function shortDate(d){if(!d)return"—";var x=new Date(d+" UTC");if(isNaN(x))ret
 function shortName(n){var p=String(n).trim().split(/\s+/);return p.length>1?p[0]+" "+p[p.length-1].charAt(0)+".":n;}
 function rowCells(o,scn,pri){
   var c=IC[o.in_process_days]||"#6b7480";
-  var h="<td>"+(o.url?"<a class=lnk href=\""+esc(o.url)+"\" target=_blank rel=noopener>Click Me</a>":"<span style='color:var(--muted-3)'>—</span>")+"</td>";
-  h+="<td class=ord>"+ordLink(o.order_number)+(o.stale?"<span class=stale>left query</span>":"")+"</td><td>"+priCell(o.order_number,pri,scn)+"</td>";
+  var h="<td class=ord>"+ordLink(o.order_number)+(o.stale?"<span class=stale>left query</span>":"")+"</td><td>"+priCell(o.order_number,pri,scn)+"</td>";
   h+="<td><span class='stp "+stCls(o.status)+"'>"+esc(o.status||"—")+"</span></td><td>"+progCell(o)+"</td><td>"+esc(o.full_name)+"</td><td>"+esc(o.order_kind)+"</td><td>"+esc(o.due_date)+"</td>";
   h+="<td>"+esc(o.total_bins)+"</td><td>"+catChip(o.category)+"</td>";
   h+="<td class=r><span class=ipdb style='--c:"+c+"'>"+o.in_process_days+"</span></td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td>";
@@ -1023,7 +1022,7 @@ function rO(){
   if(selA.length)h+="<button class=\"ab r\" onclick=\"doUnassign(Object.keys(OF.selOrders))\">✕ UNASSIGN "+selA.length+"</button>";
   h+=sel.length?"<button class=\"ab s\" onclick=showAssignModal()>"+(selA.length?"ASSIGN / MOVE ":"ASSIGN ")+sel.length+" · "+selC+" CARDS</button>":"<button class=\"ab s\" disabled>ASSIGN</button>";
   h+="</div></div>";
-  h+="<div class=tw id=otw><table class=ot><thead><tr><th style=width:34px></th><th>url</th><th>number</th><th>priority</th><th>status</th><th>scanned</th><th>full_name</th><th>order_kind</th><th>due_date</th><th>bins</th><th>category</th><th class=r>IPD</th><th class='r h-raw'>raw</th><th class='r h-gr'>graded</th><th>scanner</th></tr></thead><tbody>";
+  h+="<div class=tw id=otw><table class=ot><thead><tr><th style=width:34px></th><th>number</th><th>priority</th><th>status</th><th>scanned</th><th>full_name</th><th>order_kind</th><th>due_date</th><th>bins</th><th>category</th><th class=r>IPD</th><th class='r h-raw'>raw</th><th class='r h-gr'>graded</th><th>scanner</th></tr></thead><tbody>";
   function row(o,grp){var on=o.order_number,scn=D.assignments[on]||"",isSel=!!OF.selOrders[on],pri=prio(on);
     return"<tr class='"+rowStyle(isSel,pri,scn,grp)+"'><td>"+(!scn&&o.stale?"":"<input type=checkbox class=rcb "+(isSel?"checked":"")+" onclick=\"oCheck(event,'"+jq(on)+"')\">")+"</td>"+rowCells(o,scn,pri)+"</tr>";}
   if(OF.groupByBin){
@@ -1031,8 +1030,8 @@ function rO(){
     var grp={};g.forEach(function(it){if(it.groupKey!==null)(grp[it.groupKey]=grp[it.groupKey]||[]).push(it.order);});
     OF.binGroups={};Object.keys(grp).forEach(function(k){OF.binGroups[k]=grp[k].filter(function(o){return !(!D.assignments[o.order_number]&&o.stale);}).map(function(o){return o.order_number;});});
     g.forEach(function(it,i){if(it.isFirst){var k=it.groupKey,os=grp[k],cards=os.reduce(function(a,o){return a+o.raw+o.graded;},0),ids=OF.binGroups[k],all=ids.length&&ids.every(function(n){return OF.selOrders[n];}),nA=os.filter(function(o){return D.assignments[o.order_number];}).length;
-      h+="<tr class=bgh><td colspan=15><div class=bgh-in><span class=bgh-t>📦 BIN #"+esc(k)+"</span><span class=bgh-n>"+os.length+" orders · "+cards+" cards"+(nA?" · "+nA+" assigned":"")+"</span>"+
-        "<button class='bsel"+(all?" on":"")+"' onclick=\"oSelBin('"+jq(k)+"')\""+(ids.length?"":" disabled")+"><span class='sbx"+(all?" on":"")+"'>"+(all?"✓":"")+"</span>"+(all?"Bin selected":"Select bin")+"</button></div></td></tr>";}if(it.groupKey===null&&(i===0||g[i-1].groupKey!==null))h+="<tr class=bsep><td colspan=15>— orders with unique bins —</td></tr>";h+=row(it.order,it.groupKey!==null);});
+      h+="<tr class=bgh><td colspan=14><div class=bgh-in><span class=bgh-t>📦 BIN #"+esc(k)+"</span><span class=bgh-n>"+os.length+" orders · "+cards+" cards"+(nA?" · "+nA+" assigned":"")+"</span>"+
+        "<button class='bsel"+(all?" on":"")+"' onclick=\"oSelBin('"+jq(k)+"')\""+(ids.length?"":" disabled")+"><span class='sbx"+(all?" on":"")+"'>"+(all?"✓":"")+"</span>"+(all?"Bin selected":"Select bin")+"</button></div></td></tr>";}if(it.groupKey===null&&(i===0||g[i-1].groupKey!==null))h+="<tr class=bsep><td colspan=14>— orders with unique bins —</td></tr>";h+=row(it.order,it.groupKey!==null);});
   }else{
     var s=fo.slice().sort(function(a,b){var pa=prio(a.order_number)||"p9",pb=prio(b.order_number)||"p9";if(pa!==pb)return pa<pb?-1:1;return b.in_process_days-a.in_process_days;});
     OF.selSeq=s.filter(function(o){return !(!D.assignments[o.order_number]&&o.stale);}).map(function(o){return o.order_number;});
