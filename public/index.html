@@ -497,6 +497,10 @@ body.light .pg-by{color:#7c2d12}
   #shModal .sh-body{grid-template-columns:1fr}
   .mbox{padding:18px}
 }
+.ovr{cursor:pointer}
+.ovr td:first-child a.lnk::after{content:"→";margin-left:8px;opacity:0;transition:.12s}
+.ovr:hover td:first-child a.lnk::after{opacity:1}
+.ovr:hover td{background:var(--hover)}
 </style>
 </head>
 <body>
@@ -766,7 +770,7 @@ function rOv(){
   function ovRow(n){
     var d=sd[n],tc=d.raw+d.graded,pct=tc?Math.round(d.doneCards/tc*100):0,top="—",tn=0,c=scColor(n);
     Object.keys(d.kinds).forEach(function(kk){if(d.kinds[kk]>tn){tn=d.kinds[kk];top=kk;}});
-    h+="<tr"+(d.orders?"":" class=idle")+"><td><a class=lnk style='color:"+c+"' href='#' onclick=\"openSheet('"+jq(n)+"');return false\"><span class=dot style='background:"+c+"'></span>"+esc(n)+"</a></td>";
+    h+="<tr class='ovr"+(d.orders?"":" idle")+"' onclick=\"openSheet('"+jq(n)+"')\" title='Open "+esc(n)+"&#39;s page'><td><a class=lnk style='color:"+c+"' href='#' onclick=\"event.stopPropagation();openSheet('"+jq(n)+"');return false\"><span class=dot style='background:"+c+"'></span>"+esc(n)+"</a></td>";
     h+="<td class=r>"+d.orders+"</td><td class='r"+(d.raw>0?" c-raw":"")+"'>"+d.raw+"</td><td class='r"+(d.graded>0?" c-gr":"")+"'>"+d.graded+"</td><td class=r style='color:#22c55e;font-weight:700'>"+d.doneCards+"</td><td class='r c-tot'>"+tc+"</td><td class=r>"+Object.keys(d.bins).length+"</td>";
     h+="<td>"+(top==="—"?"<span style='color:var(--muted-3)'>—</span>":"<span class=kind>"+esc(top)+"</span>")+"</td>";
     h+="<td><span class=pb><i style='width:"+pct+"%;background:"+pctColor(pct)+"'></i></span><b style='color:"+(d.orders?pctColor(pct):"inherit")+"'>"+pct+"%</b></td></tr>";
