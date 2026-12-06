@@ -977,6 +977,10 @@ function setPri(on,p){var old=D.priorities[on]||"",nw=old===p?"":p;D.priorities[
 function rowStyle(sel,pri,scn,grp){return(sel?"r-sel ":"")+(pri==="p1"?"r-p1 ":pri==="p2"?"r-p2 ":pri==="p3"?"r-p3 ":"")+(grp?"r-grp":"");}
 function priCell(on,pri){return pri?"<span class=ptag style='--c:"+PRI[pri].bg+"'>"+PRI[pri].label+"</span>":"<span class='ptag none'>—</span>";}
 function priBtns(on,pri,scn){if(!scn)return"<span style='color:var(--muted-3)'>—</span>";var h="";["p1","p2","p3"].forEach(function(p){var pi=PRI[p],a=pri===p;h+="<button class=prb style='"+(a?"background:"+pi.bg+";border-color:"+pi.bg+";color:#fff":"")+"' onclick=\"setPri('"+jq(on)+"','"+p+"')\">"+pi.label+"</button>";});return h;}
+function shortStatus(st){st=String(st||"—");if(/customer_support/i.test(st))return"cust support";return st.replace(/^pending_/i,"");}
+function shortKind(k){var m={"slabpack_grade_and_vault":"Slabpack","grade_and_vault_paid":"Vault · Paid","grade_and_return_paid":"Return · Paid","grade_and_vault_promo":"Vault · Promo","grade_and_return_promo":"Return · Promo"};return m[k]||k||"—";}
+function shortDate(d){if(!d)return"—";var x=new Date(d+" UTC");if(isNaN(x))return d;var y=x.getUTCFullYear(),now=new Date().getFullYear();return x.toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"})+(y!==now?" ’"+String(y).slice(2):"");}
+function shortName(n){var p=String(n).trim().split(/\s+/);return p.length>1?p[0]+" "+p[p.length-1].charAt(0)+".":n;}
 function rowCells(o,scn,pri){
   var c=IC[o.in_process_days]||"#6b7480";
   var h="<td>"+(o.url?"<a class=lnk href=\""+esc(o.url)+"\" target=_blank rel=noopener>Click Me</a>":"<span style='color:var(--muted-3)'>—</span>")+"</td>";
@@ -984,7 +988,7 @@ function rowCells(o,scn,pri){
   h+="<td><span class='stp "+stCls(o.status)+"'>"+esc(o.status||"—")+"</span></td><td>"+progCell(o)+"</td><td>"+esc(o.full_name)+"</td><td>"+esc(o.order_kind)+"</td><td>"+esc(o.due_date)+"</td>";
   h+="<td>"+esc(o.total_bins)+"</td><td>"+catChip(o.category)+"</td>";
   h+="<td class=r><span class=ipdb style='--c:"+c+"'>"+o.in_process_days+"</span></td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td>";
-  h+="<td>"+(scn?"<span class=who style='--c:"+scColor(scn)+";background:"+scColor(scn)+"22;color:"+scColor(scn)+";border:1px solid "+scColor(scn)+"66'>"+esc(scn)+(D.done[o.order_number]?" ✓":"")+"<span title='Unassign' style='margin-left:8px;cursor:pointer;opacity:.75' onclick=\"unOne('"+jq(o.order_number)+"')\">✕</span></span>":"<span style='color:var(--muted-3)'>—</span>")+"</td>";
+  h+="<td>"+(scn?"<span class=who title='"+esc(scn)+"' style='--c:"+scColor(scn)+";background:"+scColor(scn)+"22;color:"+scColor(scn)+";border:1px solid "+scColor(scn)+"66'>"+esc(scn)+(D.done[o.order_number]?" ✓":"")+"<span title='Unassign' style='margin-left:8px;cursor:pointer;opacity:.75' onclick=\"unOne('"+jq(o.order_number)+"')\">✕</span></span>":"<span style='color:var(--muted-3)'>—</span>")+"</td>";
   return h;
 }
 function rO(){
@@ -1019,7 +1023,7 @@ function rO(){
   if(selA.length)h+="<button class=\"ab r\" onclick=\"doUnassign(Object.keys(OF.selOrders))\">✕ UNASSIGN "+selA.length+"</button>";
   h+=sel.length?"<button class=\"ab s\" onclick=showAssignModal()>"+(selA.length?"ASSIGN / MOVE ":"ASSIGN ")+sel.length+" · "+selC+" CARDS</button>":"<button class=\"ab s\" disabled>ASSIGN</button>";
   h+="</div></div>";
-  h+="<div class=tw id=otw><table class=ot><thead><tr><th style=width:34px></th><th>url</th><th>number</th><th>priority</th><th>status</th><th>scanned</th><th>full_name</th><th>order_kind</th><th>due_date</th><th>bins</th><th>category</th><th class=r>in_process_days</th><th class='r h-raw'>raw</th><th class='r h-gr'>graded</th><th>scanner</th></tr></thead><tbody>";
+  h+="<div class=tw id=otw><table class=ot><thead><tr><th style=width:34px></th><th>url</th><th>number</th><th>priority</th><th>status</th><th>scanned</th><th>full_name</th><th>order_kind</th><th>due_date</th><th>bins</th><th>category</th><th class=r>IPD</th><th class='r h-raw'>raw</th><th class='r h-gr'>graded</th><th>scanner</th></tr></thead><tbody>";
   function row(o,grp){var on=o.order_number,scn=D.assignments[on]||"",isSel=!!OF.selOrders[on],pri=prio(on);
     return"<tr class='"+rowStyle(isSel,pri,scn,grp)+"'><td>"+(!scn&&o.stale?"":"<input type=checkbox class=rcb "+(isSel?"checked":"")+" onclick=\"oCheck(event,'"+jq(on)+"')\">")+"</td>"+rowCells(o,scn,pri)+"</tr>";}
   if(OF.groupByBin){
