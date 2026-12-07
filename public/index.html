@@ -669,6 +669,14 @@ body.light .ob-why{color:#0f172a}
 .ob-acts{flex-wrap:nowrap}.ob-head .ob-s{white-space:nowrap}
 .obbox.ob-B .ob-body{grid-template-columns:1fr}
 .obbox.ob-B .ob-left{border-right:0}
+/* full-screen pages must fit the window even when the whole app is zoomed (big monitors / small laptops) */
+#shModal .mbox.shbox{position:fixed;inset:0;width:auto!important;max-width:none!important;height:auto!important;max-height:none!important}
+#shModal .sheet{min-height:100%}
+.mbg{align-items:safe center;overflow:auto}
+@media (min-width:2200px){.obbox,.obbox.ob-B{max-height:82vh}}
+@media (max-width:1600px){.obbox,.obbox.ob-B{max-height:98vh}}
+.pg-none{color:var(--white)!important;opacity:1!important;font-size:14px}
+body.light .pg-none{color:#0f172a!important}
 </style>
 </head>
 <body>
