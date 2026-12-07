@@ -21,7 +21,7 @@ Orders come from Metabase question 2636. Assignments, priorities and Done checks
 
 ## Metabase columns it reads
 Matched by name, ignoring case and spaces:
-`order_number` (or `number`, required), `total_bins`, `raw`, `graded`, `status`, `full_name`, `order_kind`, `due_date`, `in_process_days`, `category`, `priority` (P1/P2/P3), `url`, scan progress: `scanned`, `total_cards`, `pct_scanned`, `first_scanned_by`, `first_scan_time`, and `boxes_by_bin` (format `#81: 793 (12), 1283 (12) | #82: 2276 (12)`) for the order pop-up.
+`order_number` (or `number`, required), `total_bins`, `raw`, `graded`, `status`, `full_name`, `order_kind`, `due_date`, `in_process_days`, `category`, `priority` (P1/P2/P3), `url`, scan progress: `scanned`, `total_cards`, `pct_scanned`, `first_scanned_by`, `first_scan_time`, and `boxes_by_bin` (format `#81: 793 (12), 1283 (12) | #82: 2276 (12)`) for the order pop-up. With query v8.7 (`pending_scan_v8.7.sql`) each box reads `2720 (12, 8 scanned, pending_slabbing)` and the pop-up shows the box's admin status pill plus Not started / 8/12 scanned / ✓ Scanned.
 `order_kind` decides the pipeline: `slabpack_grade_and_vault` → Slabpack; `grade_and_vault_paid / grade_and_return_paid / grade_and_vault_promo / grade_and_return_promo` → Customers.
 
 ## If something's wrong

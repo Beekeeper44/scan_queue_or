@@ -710,6 +710,22 @@ body.light .claimb{color:#7c4a03;background:#fef3c7;border-color:#d97706}
 #shModal tr.rowo:hover>td:not(.c-raw):not(.c-gr){background:rgba(255,255,255,.04)}
 #raInfo{color:var(--white)!important}
 body.light #raInfo{color:#0f172a!important}
+.bst{font-style:normal;font-size:12px;font-weight:800;letter-spacing:.04em;padding:3px 10px;border-radius:8px;white-space:nowrap}
+.bs-none{color:#fff;background:rgba(148,163,184,.14);border:1.5px solid #64748b;box-shadow:0 0 0 3px rgba(148,163,184,.1)}
+.bs-part{color:#fff;background:rgba(249,115,22,.16);border:1.5px solid #f97316;box-shadow:0 0 0 3px rgba(249,115,22,.14)}
+.bs-done{color:#fff;background:rgba(34,197,94,.16);border:1.5px solid #22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.14)}
+body.light .bs-none{color:#0f172a;background:#f1f5f9}
+body.light .bs-part{color:#7c2d12;background:#ffedd5}
+body.light .bs-done{color:#14532d;background:#dcfce7}
+.bxs{font-style:normal;font-size:12px;font-weight:800;letter-spacing:.03em;padding:3px 10px;border-radius:999px;white-space:nowrap;color:#fff;
+  background:color-mix(in srgb,var(--c) 18%,transparent);border:1.5px solid var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}
+body.light .bxs{color:#0a0e14;background:color-mix(in srgb,var(--c) 22%,#fff);border-color:color-mix(in srgb,var(--c) 80%,#000)}
+.refbtn.refing,.refbtn.refok{background:rgba(53,232,60,.2)!important;border-color:var(--green)!important;color:#fff!important;box-shadow:0 0 0 3px rgba(53,232,60,.3),0 0 18px rgba(53,232,60,.4)!important}
+#refBtn.refing,#refBtn.refok{color:var(--green)!important}
+.refbtn .refi{display:inline-block}.refbtn.refing .refi{animation:refspin .8s linear infinite}
+.ob-acts .ob-pill{white-space:nowrap;flex:none}
+.ob-head>div:first-child{min-width:0}
+.ob-head .ob-s{white-space:normal!important}
 </style>
 </head>
 <body>
@@ -783,7 +799,7 @@ function mockInit(){
       purchase_location:"Vault",in_process_days:ipd,category:pick(cats),url:"",
       priority:r<.10?"p1":r<.18?"p2":r<.24?"p3":""});
     var oo=orders[orders.length-1],tc=oo.raw+oo.graded;oo.total_cards=tc;
-    oo.boxes_by_bin=oo.total_bins.split(";").map(function(b){var k=1+Math.floor(rnd()*7),bx=[];for(var q=0;q<k;q++){var c=rnd()<.85?12:pick([3,4,10]);bx.push((100+Math.floor(rnd()*9800))+" ("+c+")");}return b.trim()+": "+bx.join(", ");}).join(" | ");
+    oo.boxes_by_bin=oo.total_bins.split(";").map(function(b){var k=1+Math.floor(rnd()*7),bx=[];for(var q=0;q<k;q++){var c=rnd()<.85?12:pick([3,4,10]);var sc=rnd()<.6?0:rnd()<.5?c:Math.floor(rnd()*c);bx.push((100+Math.floor(rnd()*9800))+" ("+c+", "+sc+" scanned, "+(rnd()<.6?"pending_scan":pick(["pending_slabbing","pending_customer_support","pending_grading"]))+")");}return b.trim()+": "+bx.join(", ");}).join(" | ");
     if(rnd()<.16){oo.scanned=Math.max(1,Math.floor(tc*(.1+rnd()*.8)));oo.pct_scanned=Math.round(oo.scanned/tc*10000)/100;oo.first_scanned_by=pick(scanners.slice(0,16));}else{oo.scanned=0;oo.pct_scanned=0;}
     n++;
   }
@@ -845,7 +861,17 @@ function prio(on){var x=orderBy(on);return x&&x.priority||"";}
 function prioSrc(on){return D.priorities[on]?"set":((orderBy(on)||{}).priority?"mb":"");}
 var SCAN_URL="https://admin.arenaclub.com/v2/scan";
 var BOX_URL="https://admin.arenaclub.com/scanning?boxId=";
-function parseBoxes(str){var out=[];String(str||"").split("|").forEach(function(seg){seg=seg.trim();if(!seg)return;var m=seg.match(/^#?\s*([^:]+):(.*)$/);if(!m)return;var boxes=[],re=/(\d+)\s*(?:\((\d+)\))?/g,x;while((x=re.exec(m[2]))){boxes.push({id:x[1],cards:x[2]?Number(x[2]):null});}out.push({bin:m[1].trim().replace(/^#/,""),boxes:boxes});});return out;}
+/* real box status from Metabase (boxes_by_bin "1021 (12, 8 scanned)") */
+/* the box's own status from admin (same pill as the admin box page) */
+var BOX_ST={pending_scan:["Pending Scan","#7ee83a"],pending_slabbing:["Pending Slabbing","#d17bd8"],pending_customer_support:["Pending Customer Support","#a21cf0"],
+  pending_rejection:["Pending Rejection","#ef4444"],pending_grading:["Pending Grading","#3b82f6"],pending_assembly:["Pending Assembly","#f59e0b"],pending_review:["Pending Review","#22d3ee"]};
+function boxStatus(st){if(!st)return"";var d=BOX_ST[st]||[st.replace(/_/g," ").replace(/\b\w/g,function(c){return c.toUpperCase();}),"#94a3b8"];
+  return"<i class=bxs style='--c:"+d[1]+"'>"+esc(d[0])+"</i>";}
+function boxStat(x){if(x.scanned==null||x.cards==null)return"";var n=x.scanned,t=x.cards;
+  if(n>=t&&t>0)return"<i class='bst bs-done'>✓ Scanned "+t+"/"+t+"</i>";
+  if(n>0)return"<i class='bst bs-part'>"+n+"/"+t+" scanned</i>";
+  return"<i class='bst bs-none'>Not started</i>";}
+function parseBoxes(str){var out=[];String(str||"").split("|").forEach(function(seg){seg=seg.trim();if(!seg)return;var m=seg.match(/^#?\s*([^:]+):(.*)$/);if(!m)return;var boxes=[],re=/(\d+)\s*(?:\(\s*(\d+)\s*(?:,\s*(\d+)\s*scanned)?\s*(?:,\s*([a-z_ ]+?))?\s*\))?/gi,x;while((x=re.exec(m[2]))){boxes.push({id:x[1],cards:x[2]?Number(x[2]):null,scanned:x[3]!=null?Number(x[3]):null,status:x[4]?x[4].trim().toLowerCase().replace(/\s+/g,"_"):null});}out.push({bin:m[1].trim().replace(/^#/,""),boxes:boxes});});return out;}
 function ordBoxLink(on){return"<a class=olink href='#' title='Show bins and boxes' onclick=\"openOrderBox('"+jq(on)+"');return false\">"+esc(on)+"<span class=oic>▸</span></a>";}
 var _ob=null,_cam=null;
 var _kb="",_kbT=0;
@@ -878,10 +904,11 @@ function renderOrderBox(msg){
   if(!groups.length)h+="<div class=em>No bins listed for this order.</div>";
   groups.forEach(function(g){
     var cards=g.boxes.reduce(function(a,x){return a+(x.cards||0);},0),bd=g.boxes.filter(function(x){return done[x.id];}).length;
-    h+="<div class=ob-bin><div class=ob-bh><span class=ob-bt>BIN #"+esc(g.bin)+"</span><span class=ob-bc>"+g.boxes.length+" boxes"+(cards?" · "+cards+" cards":"")+"</span><span class=ob-bd data-bin='"+esc(g.bin)+"'>"+(bd?bd+" / "+g.boxes.length+" scanned":"")+"</span></div><div class=ob-boxes>";
+    var scK=g.boxes.some(function(x){return x.scanned!=null;}),scN=g.boxes.reduce(function(a,x){return a+(x.scanned||0);},0);
+    h+="<div class=ob-bin><div class=ob-bh><span class=ob-bt>BIN #"+esc(g.bin)+"</span><span class=ob-bc>"+g.boxes.length+" boxes"+(cards?" · "+cards+" cards":"")+(scK?" · "+scN+"/"+cards+" scanned in admin":"")+"</span><span class=ob-bd data-bin='"+esc(g.bin)+"'>"+(bd?bd+" / "+g.boxes.length+" scanned":"")+"</span></div><div class=ob-boxes>";
     if(!g.boxes.length)h+="<span class=em>No boxes listed</span>";
     g.boxes.forEach(function(x){var c=x.id===_obCur?" cur":(done[x.id]?" done":"");
-      h+="<a class='ob-box"+c+"' data-box='"+esc(x.id)+"' href='"+BOX_URL+encodeURIComponent(x.id)+"' onclick=\"goBox('"+jq(x.id)+"');return false\" title='Open box "+esc(x.id)+" in admin scanning'><b>Box "+esc(x.id)+"</b>"+(x.id===_obCur?"<em>OPEN</em>":(done[x.id]?"<em>✓</em>":""))+"<button class=ob-un onclick=\"unmarkBox(event,'"+jq(x.id)+"')\" title='Unmark box "+esc(x.id)+" (scanned by accident)'>↺ Unmark</button>"+(x.cards!=null?"<span>"+x.cards+"</span>":"")+"</a>";});
+      h+="<a class='ob-box"+c+"' data-box='"+esc(x.id)+"' href='"+BOX_URL+encodeURIComponent(x.id)+"' onclick=\"goBox('"+jq(x.id)+"');return false\" title='Open box "+esc(x.id)+" in admin scanning'><b>Box "+esc(x.id)+"</b>"+boxStatus(x.status)+boxStat(x)+(x.id===_obCur?"<em>OPEN</em>":(done[x.id]?"<em>✓</em>":""))+"<button class=ob-un onclick=\"unmarkBox(event,'"+jq(x.id)+"')\" title='Unmark box "+esc(x.id)+" (scanned by accident)'>↺ Unmark</button>"+(x.cards!=null?"<span>"+x.cards+"</span>":"")+"</a>";});
     h+="</div></div>";});
   h+="</div></div><div id=camMsg class=ob-msg style='margin:0 24px 16px'></div>";
   var box=document.getElementById("obBox");box.className="mbox obbox ob-"+OB_LAYOUT+(scn&&lumOf(hc)>130?" sc-lt":"");box.style.setProperty("--sc",scn?hc:"#35e83c");box.innerHTML=h;
@@ -997,8 +1024,9 @@ function pctColor(p){return p>=90?"#ef4444":p>=50?"#f5a623":"#22c55e";}
    ============================================================ */
 /* Refresh = re-run the Metabase question now; also runs quietly every 3 minutes */
 var _refreshing=false;
-function refUI(on){_refreshing=on;var b=document.getElementById("refBtn");if(!b)return;b.classList.toggle("refing",on);b.disabled=on;b.innerHTML="<span class=refi>⟳</span> "+(on?"REFRESHING…":"REFRESH");}
-function refDone(){var b=document.getElementById("refBtn");if(!b)return;b.classList.add("refok");b.innerHTML="✓ UPDATED";clearTimeout(refDone._t);refDone._t=setTimeout(function(){var b2=document.getElementById("refBtn");if(b2){b2.classList.remove("refok");if(!_refreshing)b2.innerHTML="<span class=refi>⟳</span> REFRESH";}},2000);}
+function refLabel(b,t){var up=b.id==="refBtn";return up?t.toUpperCase():t;}
+function refUI(on){_refreshing=on;document.querySelectorAll(".refbtn").forEach(function(b){b.classList.toggle("refing",on);b.classList.remove("refok");b.disabled=on;b.innerHTML="<span class=refi>⟳</span> "+refLabel(b,on?"Refreshing…":"Refresh");});}
+function refDone(){document.querySelectorAll(".refbtn").forEach(function(b){b.classList.add("refok");b.innerHTML=refLabel(b,"✓ Updated");});clearTimeout(refDone._t);refDone._t=setTimeout(function(){document.querySelectorAll(".refbtn").forEach(function(b){b.classList.remove("refok");if(!_refreshing)b.innerHTML="<span class=refi>⟳</span> "+refLabel(b,"Refresh");});},2000);}
 function refreshNow(quiet){if(_refreshing)return Promise.resolve();refUI(true);var t0=Date.now();var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
   if(!quiet)toast("Pulling latest orders from Metabase…");
   return load(true).catch(function(e){toast("Refresh failed: "+(e&&e.message||e));}).then(function(){return new Promise(function(r){setTimeout(r,Math.max(0,1200-(Date.now()-t0)));});}).then(function(){refUI(false);refDone();autoArm();var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
@@ -1078,7 +1106,7 @@ function render(){
   document.getElementById("subtitle").textContent=tot+" orders · "+ua+" unassigned · "+Object.keys(D.assignments).length+" assigned · IPD-gated";
   var h="<div class=nav><div class=ntabs>";
   [["orders","ORDERS"],["overview","OVERVIEW"],["scanners","SCANNERS"],["assign","ASSIGN"],["team","TEAM"]].forEach(function(t){h+="<button class=\"nt"+(S.tab===t[0]?" a":"")+"\" onclick=\"st('"+t[0]+"')\">"+t[1]+"</button>";});
-  h+="</div><div class=acts>"+autoHTML()+"<button id=refBtn class=\"ab"+(_refreshing?" refing":"")+"\" onclick=\"refreshNow()\""+(_refreshing?" disabled":"")+"><span class=refi>⟳</span> "+(_refreshing?"REFRESHING…":"REFRESH")+"</button>";
+  h+="</div><div class=acts>"+autoHTML()+"<button id=refBtn class=\"ab refbtn"+(_refreshing?" refing":"")+"\" onclick=\"refreshNow()\""+(_refreshing?" disabled":"")+"><span class=refi>⟳</span> "+(_refreshing?"REFRESHING…":"REFRESH")+"</button>";
   if(S.tab==="orders")h+="<button class=\"ab g\" onclick=copyOrders()>⧉ COPY ALL</button>";
 
   h+="<button class=\"ab r\" onclick=doR() title='Unassign every order for the whole team'>🗑 CLEAR ALL ASSIGNMENTS</button></div></div>";
@@ -1161,7 +1189,7 @@ function sheetHTML(){
   var doneN=list.filter(function(o){return D.done[o.order_number];}).length;
   h+="<div class=sheet><div class='sh-head"+(isLight(c)?" lt":"")+"' style='background:"+c+"'><div class=sh-name>"+esc(n)+"</div><div class=sh-stats>"+
     "<div>ORDERS<b>"+d.orders+"</b></div><div>RAW<b>"+d.raw+"</b></div><div>GRADED<b>"+d.graded+"</b></div><div>TOTAL<b>"+tc+"</b></div><div>DONE<b>"+pct+"%</b></div></div>"+
-    "<div class=sh-acts><button class=sh-btn onclick=copyLink() title='Copy a link to this list'>⧉ Link</button><button class=sh-x onclick=closeSheet() title='Close (Esc)'>✕ Close</button></div></div>"+
+    "<div class=sh-acts><button class=sh-btn onclick=copyLink() title='Copy a link to this list'>⧉ Link</button><button class='sh-x refbtn"+(_refreshing?" refing":"")+"' onclick=refreshNow()"+(_refreshing?" disabled":"")+" title='Pull the latest orders from Metabase'><span class=refi>⟳</span> "+(_refreshing?"Refreshing…":"Refresh")+"</button><button class=sh-x onclick=closeSheet() title='Close (Esc)'>✕ Close</button></div></div>"+
     "<div class=sh-prog><i style='width:"+pct+"%'></i></div><div class=sh-body><div style='overflow:auto'>";
   if(!list.length)h+="<div class=ld>No orders assigned.</div>";
   else{
