@@ -656,6 +656,19 @@ body.light .obbox.ob-B .ob-box.cur em{background:var(--sc);border-color:color-mi
 body.light .obbox.sc-lt.ob-B .ob-box.cur em{color:#0a0e14}
 .ob-acts .ob-pill.ob-test.on{background:rgba(245,166,35,.18)!important;border-color:#f5a623!important;color:#fff!important;box-shadow:0 0 0 3px rgba(245,166,35,.25)!important}
 body.light .ob-acts .ob-pill.ob-test.on{color:#0a0e14!important;background:#fde68a!important}
+.ob-openbtn{width:100%;height:58px;font-size:20px;letter-spacing:.08em;margin-bottom:10px}
+.ob-why{font-size:13px;line-height:1.5;color:var(--white)}
+.ob-msg.ok:has(.ob-openbtn){background:rgba(53,232,60,.08);border:1.5px solid var(--green);box-shadow:0 0 0 3px rgba(53,232,60,.14)}
+body.light .ob-why{color:#0f172a}
+.ob-box{cursor:default}.obbox.ob-B .ob-box:not(.cur):not(.done):hover{background:rgba(148,163,184,.08);border-color:#64748b}body.light .obbox.ob-B .ob-box:not(.cur):not(.done):hover{background:#f1f5f9}
+.ob-tap{all:unset;cursor:pointer;display:block;width:100%;text-align:center;color:#fff;font:inherit;font-size:17px;font-weight:700}
+.ob-tap b{font-size:20px}
+.ob-ban,.obbox .ob-ban{display:none!important}
+/* no camera: bins list only; a handheld scanner types the box code + Enter */
+.obbox.ob-B{width:1200px;height:auto;max-height:94vh}
+.ob-acts{flex-wrap:nowrap}.ob-head .ob-s{white-space:nowrap}
+.obbox.ob-B .ob-body{grid-template-columns:1fr}
+.obbox.ob-B .ob-left{border-right:0}
 </style>
 </head>
 <body>
@@ -794,15 +807,22 @@ var BOX_URL="https://admin.arenaclub.com/scanning?boxId=";
 function parseBoxes(str){var out=[];String(str||"").split("|").forEach(function(seg){seg=seg.trim();if(!seg)return;var m=seg.match(/^#?\s*([^:]+):(.*)$/);if(!m)return;var boxes=[],re=/(\d+)\s*(?:\((\d+)\))?/g,x;while((x=re.exec(m[2]))){boxes.push({id:x[1],cards:x[2]?Number(x[2]):null});}out.push({bin:m[1].trim().replace(/^#/,""),boxes:boxes});});return out;}
 function ordBoxLink(on){return"<a class=olink href='#' title='Show bins and boxes' onclick=\"openOrderBox('"+jq(on)+"');return false\">"+esc(on)+"<span class=oic>▸</span></a>";}
 var _ob=null,_cam=null;
-function openOrderBox(on){if(_ob!==on)_obCur=null;_ob=on;_lastHit={id:null,t:0};document.getElementById("obModal").style.display="flex";renderOrderBox();startCam();}
+var _kb="",_kbT=0;
+document.addEventListener("keydown",function(e){
+  if(document.getElementById("obModal").style.display!=="flex")return;
+  var t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"))return;
+  var now=Date.now();if(now-_kbT>300)_kb="";_kbT=now;
+  if(e.key==="Enter"){if(_kb.length>=2){e.preventDefault();goBox(_kb,true);}_kb="";return;}
+  if(e.key.length===1)_kb+=e.key;
+});
+function openOrderBox(on){if(_ob!==on)_obCur=null;_ob=on;_lastHit={id:null,t:0};document.getElementById("obModal").style.display="flex";renderOrderBox();}
 function closeOrderBox(){stopCam();_ob=null;document.getElementById("obModal").style.display="none";}
 function boxBelongs(id){var o=orderBy(_ob);if(!o)return false;return parseBoxes(o.boxes_by_bin).some(function(b){return b.boxes.some(function(x){return x.id===String(id);});});}
 var OB_LAYOUT=(location.search.match(/[?&]ob=([abc])/i)||[])[1];OB_LAYOUT=(OB_LAYOUT||"b").toUpperCase();
 var _obScan={},_obCur=null,_boxWin=null,_lastHit={id:null,t:0};
-/* TEST MODE: real orders, scans only highlight boxes, admin page is not opened (saved per browser, or ?test=1) */
-var OB_TEST=/[?&]test=1/.test(location.search);try{if(localStorage.getItem("sqTest")==="1")OB_TEST=true;}catch(e){}
+var OB_TEST=false,_obBlocked=false;try{localStorage.removeItem("sqTest");}catch(e){}
 function toggleTest(){OB_TEST=!OB_TEST;try{localStorage.setItem("sqTest",OB_TEST?"1":"0");}catch(e){}renderOrderBox();if(!_cam)startCam();}
-function resetScans(){if(_ob)delete _obScan[_ob];_obCur=null;_lastHit={id:null,t:0};renderOrderBox();if(!_cam)startCam();toast&&toast("Scans reset for "+_ob);}
+function resetScans(){if(_ob)delete _obScan[_ob];_obCur=null;_lastHit={id:null,t:0};renderOrderBox();toast&&toast("Scans reset for "+_ob);}
 function obGroups(o){var groups=parseBoxes(o.boxes_by_bin),have={};groups.forEach(function(g){have[g.bin]=true;});binsOf(o).forEach(function(b){if(!have[b])groups.push({bin:b,boxes:[]});});return groups;}
 function renderOrderBox(msg){
   var o=orderBy(_ob);if(!o)return;var groups=obGroups(o),done=_obScan[_ob]||{};
@@ -810,7 +830,7 @@ function renderOrderBox(msg){
   groups.forEach(function(g){g.boxes.forEach(function(x){if(done[x.id])nDone++;});});
   var hc=scn?scColor(scn):"";
   var h="<div class='ob-head"+(scn?" col":"")+(scn&&isLight(hc)?" lt":"")+"'"+(scn?" style='background:"+hc+"'":"")+"><div><div class=ob-k>ORDER</div><div class=ob-n>"+esc(_ob)+"</div><div class=ob-s>"+esc(o.full_name||"")+" · "+(o.raw+o.graded)+" cards"+(scn?" · "+esc(scn):"")+"</div></div>"+
-    "<div class=ob-acts><button class='mini ob-pill ob-test"+(OB_TEST?" on":"")+"' onclick=toggleTest() title='Real orders; scans only highlight boxes and do not open admin'>"+(OB_TEST?"● TEST MODE ON":"○ Test mode")+"</button><button class='mini ob-pill' onclick=resetScans()>↺ Reset scans</button><button class='mini ob-pill' onclick=\"copyOrd('"+jq(_ob)+"')\">⧉ Copy order #</button><a class='mini ob-pill' href='"+SCAN_URL+"' target=_blank rel=noopener onclick=\"copyOrd('"+jq(_ob)+"')\">Admin scan ↗</a><button class='mini ob-pill' onclick=closeOrderBox()>✕ Close</button></div></div>";
+    "<div class=ob-acts><button class='mini ob-pill' onclick=resetScans()>↺ Reset scans</button><button class='mini ob-pill' onclick=\"copyOrd('"+jq(_ob)+"')\">⧉ Copy order #</button><a class='mini ob-pill' href='"+SCAN_URL+"' target=_blank rel=noopener onclick=\"copyOrd('"+jq(_ob)+"')\">Admin scan ↗</a><button class='mini ob-pill' onclick=closeOrderBox()>✕ Close</button></div></div>";
   h+="<div class=ob-body><div class=ob-left><div class=ob-sec><span>BINS · "+groups.length+"</span><span>BOXES · "+nBox+"</span><span id=obCount>SCANNED · "+nDone+" / "+nBox+"</span><div class=ob-prog><i id=obProg style='width:"+(nBox?Math.round(nDone/nBox*100):0)+"%'></i></div></div>";
   if(!groups.length)h+="<div class=em>No bins listed for this order.</div>";
   groups.forEach(function(g){
@@ -818,14 +838,9 @@ function renderOrderBox(msg){
     h+="<div class=ob-bin><div class=ob-bh><span class=ob-bt>BIN #"+esc(g.bin)+"</span><span class=ob-bc>"+g.boxes.length+" boxes"+(cards?" · "+cards+" cards":"")+"</span><span class=ob-bd data-bin='"+esc(g.bin)+"'>"+(bd?bd+" / "+g.boxes.length+" scanned":"")+"</span></div><div class=ob-boxes>";
     if(!g.boxes.length)h+="<span class=em>No boxes listed</span>";
     g.boxes.forEach(function(x){var c=x.id===_obCur?" cur":(done[x.id]?" done":"");
-      h+="<a class='ob-box"+c+"' data-box='"+esc(x.id)+"' href='"+BOX_URL+encodeURIComponent(x.id)+"' onclick=\"goBox('"+jq(x.id)+"');return false\" title='Open box "+esc(x.id)+" in admin scanning'><b>Box "+esc(x.id)+"</b>"+(x.id===_obCur?"<em>OPEN</em>":(done[x.id]?"<em>✓</em>":""))+(x.cards!=null?"<span>"+x.cards+"</span>":"")+"</a>";});
+      h+="<div class='ob-box"+c+"' data-box='"+esc(x.id)+"'><b>Box "+esc(x.id)+"</b>"+(x.id===_obCur?"<em>OPEN</em>":(done[x.id]?"<em>✓</em>":""))+(x.cards!=null?"<span>"+x.cards+"</span>":"")+"</div>";});
     h+="</div></div>";});
-  h+="</div><div class=ob-right>"+
-    "<div id=camWrap class='ob-vid off'><video id=qrv playsinline muted></video><div class=ob-aim></div><svg class=ob-hit id=obHit></svg><div class=ob-hint>QR OR BARCODE</div><div class=ob-live id=obLive>CAMERA</div><button class='mini ob-stop' id=camBtn onclick=toggleCam()>■ Stop</button>"+
-      "<div class=ob-off id=obOff>Starting camera…</div><div class=ob-ban id=obBan></div></div>"+
-    "<div id=camMsg class=ob-msg>"+(msg||"")+"</div>"+
-    "<div class=ob-now id=obNow><div><div class=l>OPEN IN ADMIN TAB</div><div class=v id=obNowV>"+(_obCur?esc(_obCur):"—")+"</div></div>"+(_obCur?"<a class=mini href='"+BOX_URL+encodeURIComponent(_obCur)+"' target=arenaBoxScan>Go to tab ↗</a>":"")+"</div>"+
-    "</div></div>";
+  h+="</div></div><div id=camMsg class=ob-msg style='margin:0 24px 16px'></div>";
   var box=document.getElementById("obBox");box.className="mbox obbox ob-"+OB_LAYOUT+(scn&&lumOf(hc)>130?" sc-lt":"");box.style.setProperty("--sc",scn?hc:"#35e83c");box.innerHTML=h;
 }
 /* refresh highlights without touching the running camera */
@@ -839,7 +854,7 @@ function obMark(){
   var v=document.getElementById("obNowV");if(v)v.textContent=_obCur||"—";
   var nw=document.getElementById("obNow");if(nw&&_obCur&&!nw.querySelector("a")){var a2=document.createElement("a");a2.className="mini";a2.target="arenaBoxScan";a2.textContent="Go to tab ↗";nw.appendChild(a2);}
   if(nw&&_obCur){nw.querySelector("a").href=BOX_URL+encodeURIComponent(_obCur);}
-  var ban=document.getElementById("obBan");if(ban&&_obCur){ban.style.display="block";ban.innerHTML=OB_TEST?"TEST · scanned <b>Box "+esc(_obCur)+"</b> (admin not opened)":"Open in admin tab: <b>Box "+esc(_obCur)+"</b><a href='"+BOX_URL+encodeURIComponent(_obCur)+"' target=arenaBoxScan>Go to tab ↗</a>";}
+  var ban=document.getElementById("obBan");if(ban&&_obCur){ban.style.display="block";ban.innerHTML=_obBlocked?"<button class=ob-tap onclick=\"forceBox('"+jq(_obCur)+"')\">Tap to open <b>Box "+esc(_obCur)+"</b> ↗</button>":"Open in admin tab: <b>Box "+esc(_obCur)+"</b><a href='"+BOX_URL+encodeURIComponent(_obCur)+"' target=arenaBoxScan>Go to tab ↗</a>";}
   var cur=document.querySelector("#obBox .ob-box.cur");if(cur&&cur.scrollIntoView)cur.scrollIntoView({block:"nearest",behavior:"smooth"});
 }
 /* one admin tab: first scan opens it, every next scan replaces its page */
@@ -859,12 +874,12 @@ function goBox(raw,fromScan){
   if(!boxBelongs(id)){setCamMsg("Box <b>"+esc(id)+"</b> isn't in this order's bins. <a class=lnk href='#' onclick=\"forceBox('"+jq(id)+"');return false\">Open anyway</a>","bad");return;}
   _obCur=id;(_obScan[_ob]=_obScan[_ob]||{})[id]=Date.now();obMark();
   if(navigator.vibrate)try{navigator.vibrate(60);}catch(e){}
-  if(OB_TEST)setCamMsg("");
-  else if(openBoxTab(id))setCamMsg("");
-  else setCamMsg("✓ Box <b>"+esc(id)+"</b> scanned. Pop-ups are blocked: <a class=lnk href='#' onclick=\"forceBox('"+jq(id)+"');return false\">open box "+esc(id)+" ↗</a> (allow pop-ups for this site so scans open on their own).","ok");
+  _obBlocked=false;
+  if(openBoxTab(id))setCamMsg("");
+  else{_obBlocked=true;obMark();setCamMsg("");}
 }
-function forceBox(id){if(OB_TEST)setCamMsg("");
-  else if(openBoxTab(id))setCamMsg("");}
+function forceBox(id){_obBlocked=false;
+  if(openBoxTab(id))setCamMsg("");}
 function setCamMsg(html,cls){var e=document.getElementById("camMsg");if(e){e.innerHTML=html;e.className="ob-msg"+(cls?" "+cls:"");}}
 function toggleCam(){if(_cam)stopCam();else startCam();}
 function stopCam(){if(_cam){try{_cam.stream.getTracks().forEach(function(t){t.stop();});}catch(e){}cancelAnimationFrame(_cam.raf);_cam=null;}camUI(false,"Camera off");}
