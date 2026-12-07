@@ -30,7 +30,7 @@ Matched by name, ignoring case and spaces:
 - **0 orders:** the status values in 2636 aren't exactly `pending_scan` / `pending_customer_support`. Set `WORKFLOW_STATUSES` to match, or `*`.
 
 ## Refresh
-- **⟳ REFRESH** re-runs Metabase question 2636 right then (skips Metabase's cache), keeps your assignments, and tells you how many new orders came in. It also refreshes on its own every 3 minutes while the tab is open (not while a pop-up is open).
+- **⟳ REFRESH** re-runs Metabase question 2636 right then (skips Metabase's cache), keeps your assignments, and tells you how many new orders came in. While it runs the button turns green and says REFRESHING…, then ✓ UPDATED. The **AUTO** toggle next to it (Off / 15 min / 30 min, remembered per browser) refreshes on its own and shows a countdown; it waits while a pop-up or scanner page is open.
 - Click any ORDERS column header to sort (▲ then ▼, third click goes back to the default order).
 
 ## Order pop-up (scanner page → click an order #)

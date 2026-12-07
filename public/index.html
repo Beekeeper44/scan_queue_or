@@ -688,6 +688,28 @@ body.light .pg-none{color:#0f172a!important}
 .obbox.ob-B .ob-box .ob-un+span{margin-left:10px}
 body.light .obbox.ob-B .ob-box .ob-un{color:#991b1b;background:#fee2e2;border-color:#dc2626}
 .obbox.ob-B .ob-box span{min-width:104px;text-align:center;box-sizing:border-box}
+#refBtn.refing{border-color:var(--green)!important;color:var(--green)!important;box-shadow:0 0 0 3px rgba(53,232,60,.18);cursor:progress;opacity:1}
+#refBtn .refi{display:inline-block}
+#refBtn.refing .refi{animation:refspin .8s linear infinite}
+@keyframes refspin{to{transform:rotate(360deg)}}
+#refBtn.refing,#refBtn.refok{background:rgba(53,232,60,.16)!important;border-color:var(--green)!important;color:var(--green)!important;box-shadow:0 0 0 3px rgba(53,232,60,.25),0 0 18px rgba(53,232,60,.35)!important}
+.autoref{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;margin-right:8px;vertical-align:middle}
+.autoref .al{font-size:11px;font-weight:800;letter-spacing:.12em;padding:0 6px 0 10px;color:var(--white)}
+.autoref button{height:30px;padding:0 12px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--white);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.autoref button:hover{border-color:var(--line)}
+.autoref button.on{background:rgba(53,232,60,.16);border-color:var(--green);color:var(--green);box-shadow:0 0 0 3px rgba(53,232,60,.14)}
+.autoref .an{font-size:12px;font-weight:700;color:var(--white);padding:0 10px 0 4px;min-width:0}
+.autoref .an:empty{display:none}
+body.light .autoref .al,body.light .autoref button,body.light .autoref .an{color:#0f172a}
+body.light .autoref button.on{color:#15803d;background:#dcfce7;border-color:#16a34a}
+.claimb{height:32px;padding:0 14px;border-radius:999px;font:inherit;font-size:13px;font-weight:800;letter-spacing:.04em;cursor:pointer;color:#fff;background:rgba(245,166,35,.16);border:1.5px solid #f5a623;box-shadow:0 0 0 3px rgba(245,166,35,.14);white-space:nowrap}
+.claimb:hover{background:rgba(245,166,35,.3)}
+body.light .claimb{color:#7c4a03;background:#fef3c7;border-color:#d97706}
+#shModal{z-index:998}
+#shModal tr.rowo{cursor:pointer}
+#shModal tr.rowo:hover>td:not(.c-raw):not(.c-gr){background:rgba(255,255,255,.04)}
+#raInfo{color:var(--white)!important}
+body.light #raInfo{color:#0f172a!important}
 </style>
 </head>
 <body>
@@ -974,11 +996,22 @@ function pctColor(p){return p>=90?"#ef4444":p>=50?"#f5a623":"#22c55e";}
    DATA
    ============================================================ */
 /* Refresh = re-run the Metabase question now; also runs quietly every 3 minutes */
-function refreshNow(quiet){var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
+var _refreshing=false;
+function refUI(on){_refreshing=on;var b=document.getElementById("refBtn");if(!b)return;b.classList.toggle("refing",on);b.disabled=on;b.innerHTML="<span class=refi>⟳</span> "+(on?"REFRESHING…":"REFRESH");}
+function refDone(){var b=document.getElementById("refBtn");if(!b)return;b.classList.add("refok");b.innerHTML="✓ UPDATED";clearTimeout(refDone._t);refDone._t=setTimeout(function(){var b2=document.getElementById("refBtn");if(b2){b2.classList.remove("refok");if(!_refreshing)b2.innerHTML="<span class=refi>⟳</span> REFRESH";}},2000);}
+function refreshNow(quiet){if(_refreshing)return Promise.resolve();refUI(true);var t0=Date.now();var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
   if(!quiet)toast("Pulling latest orders from Metabase…");
-  return load(true).then(function(){var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
+  return load(true).catch(function(e){toast("Refresh failed: "+(e&&e.message||e));}).then(function(){return new Promise(function(r){setTimeout(r,Math.max(0,1200-(Date.now()-t0)));});}).then(function(){refUI(false);refDone();autoArm();var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
     if(!quiet||n)toast(n?n+" new order"+(n>1?"s":"")+" from Metabase":"Up to date · "+(D.orders||[]).length+" orders");});}
-setInterval(function(){var busyUI=document.querySelector(".mbg[style*='flex']");if(!document.hidden&&!busyUI)refreshNow(true);},180000);
+/* auto refresh: Off / 15 min / 30 min, remembered in this browser */
+var AUTO_MIN=0;try{AUTO_MIN=Number(localStorage.getItem("sqAuto")||0)||0;}catch(e){}
+var _autoNext=0;function autoArm(){_autoNext=AUTO_MIN?Date.now()+AUTO_MIN*60000:0;autoUI();}
+function setAuto(m){AUTO_MIN=m;try{localStorage.setItem("sqAuto",String(m));}catch(e){}autoArm();toast(m?"Auto refresh every "+m+" min":"Auto refresh off");}
+function autoUI(){var w=document.getElementById("autoRef");if(!w)return;w.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",Number(b.getAttribute("data-m"))===AUTO_MIN);});
+  var c=document.getElementById("autoNext");if(c){if(!AUTO_MIN||!_autoNext){c.textContent="";}else{var sec=Math.max(0,Math.round((_autoNext-Date.now())/1000));c.textContent="next "+Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");}}}
+function autoHTML(){return "<div class=autoref id=autoRef><span class=al>AUTO</span>"+[0,15,30].map(function(m){return "<button data-m="+m+" class='"+(m===AUTO_MIN?"on":"")+"' onclick=setAuto("+m+")>"+(m?m+" min":"Off")+"</button>";}).join("")+"<span class=an id=autoNext></span></div>";}
+setInterval(function(){if(AUTO_MIN&&_autoNext&&Date.now()>=_autoNext){var busyUI=document.querySelector(".mbg[style*='flex']");if(!document.hidden&&!busyUI&&!_refreshing){refreshNow(true);}else{_autoNext=Date.now()+60000;}}autoUI();},1000);
+setTimeout(autoArm,0);
 function load(keep){
   if(!keep)busy("Loading data…");
   return rpc("getWorkflowData").then(function(r){
@@ -1045,7 +1078,7 @@ function render(){
   document.getElementById("subtitle").textContent=tot+" orders · "+ua+" unassigned · "+Object.keys(D.assignments).length+" assigned · IPD-gated";
   var h="<div class=nav><div class=ntabs>";
   [["orders","ORDERS"],["overview","OVERVIEW"],["scanners","SCANNERS"],["assign","ASSIGN"],["team","TEAM"]].forEach(function(t){h+="<button class=\"nt"+(S.tab===t[0]?" a":"")+"\" onclick=\"st('"+t[0]+"')\">"+t[1]+"</button>";});
-  h+="</div><div class=acts><button class=ab onclick=\"refreshNow()\">⟳ REFRESH</button>";
+  h+="</div><div class=acts>"+autoHTML()+"<button id=refBtn class=\"ab"+(_refreshing?" refing":"")+"\" onclick=\"refreshNow()\""+(_refreshing?" disabled":"")+"><span class=refi>⟳</span> "+(_refreshing?"REFRESHING…":"REFRESH")+"</button>";
   if(S.tab==="orders")h+="<button class=\"ab g\" onclick=copyOrders()>⧉ COPY ALL</button>";
 
   h+="<button class=\"ab r\" onclick=doR() title='Unassign every order for the whole team'>🗑 CLEAR ALL ASSIGNMENTS</button></div></div>";
@@ -1132,11 +1165,12 @@ function sheetHTML(){
     "<div class=sh-prog><i style='width:"+pct+"%'></i></div><div class=sh-body><div style='overflow:auto'>";
   if(!list.length)h+="<div class=ld>No orders assigned.</div>";
   else{
-    h+="<table class=ot><thead><tr><th class=c>Done</th><th>Order</th><th>Bins</th><th class=r>Raw</th><th class=r>Graded</th><th>Name</th><th>Category</th><th class=c>IPD</th><th>Priority</th><th>Scanned</th><th></th></tr></thead><tbody>";
+    var isEOD=n==="EOD";
+    h+="<table class=ot><thead><tr><th class=c>Done</th><th>Order</th>"+(isEOD?"<th class=c>Claim</th>":"")+"<th>Bins</th><th class=r>Raw</th><th class=r>Graded</th><th>Name</th><th>Category</th><th class=c>IPD</th><th>Priority</th><th>Scanned</th><th></th></tr></thead><tbody>";
     list.forEach(function(o){var on=o.order_number,dn=!!D.done[on],pri=prio(on),split=o.raw>0&&o.graded>0;
       var rc=(pri==="p1"?" r-p1":pri==="p2"?" r-p2":pri==="p3"?" r-p3":"")+(split?" r-split":"");
-      h+="<tr class='"+(dn?"done":"")+rc+"'><td class='c keep'><input type=checkbox class=rcb style='accent-color:"+c+"' "+(dn?"checked":"")+" onchange=\"toggleDone('"+jq(on)+"',this.checked)\"></td>";
-      h+="<td class=ord>"+ordBoxLink(on)+(o.stale?"<span class=stale>left query</span>":"")+"</td><td>"+esc(o.total_bins)+"</td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td><td>"+esc(o.full_name)+"</td><td>"+catChip(o.category)+"</td>";
+      h+="<tr class='rowo "+(dn?"done":"")+rc+"' onclick=\"rowOpen(event,'"+jq(on)+"')\"><td class='c keep'><input type=checkbox class=rcb style='accent-color:"+c+"' "+(dn?"checked":"")+" onchange=\"toggleDone('"+jq(on)+"',this.checked)\"></td>";
+      h+="<td class=ord>"+ordBoxLink(on)+(o.stale?"<span class=stale>left query</span>":"")+"</td>"+(isEOD?"<td class='c keep'><button class=claimb onclick=\"openClaim('"+jq(on)+"')\" title='Claim this order — it moves to your queue'>✋ Claim</button></td>":"")+"<td>"+esc(o.total_bins)+"</td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td><td>"+esc(o.full_name)+"</td><td>"+catChip(o.category)+"</td>";
       h+="<td class=c><b style='color:"+(IC[o.in_process_days]||"#6b7480")+"'>"+o.in_process_days+"</b></td><td>"+(pri?"<span class=prtag style='--c:"+PRI[pri].bg+"'>"+PRI[pri].label+"</span>":"")+"</td><td>"+progCell(o)+"</td><td class=keep><button class=mvb title='Unassign' style='border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1);color:#f38a8a' onclick=\"unOne('"+jq(on)+"')\">✕ Unassign</button></td></tr>";});
     h+="</tbody></table>";
   }
@@ -1248,6 +1282,16 @@ function doBulkRA(to){
   closeM("raModal");var sel=_bulk;if(!sel.length)return;busy("Moving "+sel.length+" orders to "+to+"…");
   rpc("bulkReassignOrders",[sel,to]).then(function(r){if(r&&r.error)throw new Error(r.error);sel.forEach(function(s){D.assignments[s.order]=to;delete D.done[s.order];});render();toast("Moved "+sel.length+" → "+to);}).catch(fail);
 }
+/* EOD → Claim: pick your name, the order moves into your queue and leaves EOD */
+/* click anywhere on a scanner-page row (not its checkbox/buttons) → order pop-up */
+function rowOpen(e,on){var t=e.target;if(t.closest("input,button,a,label,.keep"))return;openOrderBox(on);}
+function openClaim(on){var o=orderBy(on);openRA();
+  document.getElementById("raTitle").textContent="Claim "+on;
+  document.getElementById("raInfo").innerHTML=(o?"<b>"+(o.raw+o.graded)+" cards</b> · bins <b>"+esc(o.total_bins)+"</b> · ":"")+"Who's claiming it? Tap your name — it moves to your queue.";
+  document.getElementById("raList").innerHTML=scannerPills("doClaim('"+jq(on)+"','$')","EOD");mpAfter();
+  document.getElementById("raFoot").innerHTML="<div class=mfoot><button class=mcan onclick=\"closeM('raModal')\">Cancel</button></div>";}
+function doClaim(on,to){if(to==="EOD")return;closeM("raModal");busy("Claiming "+on+" for "+to+"…");
+  rpc("reassignOrder",[on,"EOD",to]).then(function(r){if(r&&r.error)throw new Error(r.error);D.assignments[on]=to;delete D.done[on];render();toast("✋ "+on+" claimed by "+to);}).catch(fail);}
 function showRA(on,from){
   var o=orderBy(on);
   openRA();
