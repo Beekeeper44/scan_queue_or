@@ -35,6 +35,7 @@ Matched by name, ignoring case and spaces:
 - Each scan opens `https://admin.arenaclub.com/scanning?boxId=<box>` in one admin tab; the next scan replaces that tab's page.
 - The camera needs the https Vercel site and camera permission (it's blocked in the artifact preview).
 - First scan: if Chrome blocks the pop-up, click **Allow pop-ups for this site** once.
+- **↺ Reset scans** clears the green/OPEN marks for that order. **Test mode** (pill in the pop-up, or add `?test=1`) uses the real orders, but scans only highlight boxes and don't open admin. It stays on in that browser until you turn it off.
 - `public/jsQR.js` and `public/zxing.js` are the bundled QR/barcode readers (they work on iPhone too).
 
 ## Tabs
