@@ -29,6 +29,10 @@ Matched by name, ignoring case and spaces:
 - **Red error about Metabase:** the key can't run question 2636, or the question ID is wrong.
 - **0 orders:** the status values in 2636 aren't exactly `pending_scan` / `pending_customer_support`. Set `WORKFLOW_STATUSES` to match, or `*`.
 
+## Refresh
+- **⟳ REFRESH** re-runs Metabase question 2636 right then (skips Metabase's cache), keeps your assignments, and tells you how many new orders came in. It also refreshes on its own every 3 minutes while the tab is open (not while a pop-up is open).
+- Click any ORDERS column header to sort (▲ then ▼, third click goes back to the default order).
+
 ## Order pop-up (scanner page → click an order #)
 - Left: each bin and its boxes. Grey = not scanned, green = scanned, scanner's color + OPEN = the box open in admin.
 - Right: the camera starts on its own and reads box QR codes and barcodes.

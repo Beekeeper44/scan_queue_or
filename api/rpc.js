@@ -68,6 +68,7 @@ const FNS = {
 };
 
 module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only' });
   const pass = process.env.APP_PASSWORD;
   if (pass && req.headers['x-app-pass'] !== pass) return res.status(401).json({ ok: false, error: 'Password required' });

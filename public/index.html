@@ -677,6 +677,17 @@ body.light .ob-why{color:#0f172a}
 @media (max-width:1600px){.obbox,.obbox.ob-B{max-height:98vh}}
 .pg-none{color:var(--white)!important;opacity:1!important;font-size:14px}
 body.light .pg-none{color:#0f172a!important}
+.ot th.sortable{cursor:pointer;user-select:none;white-space:nowrap}
+.ot th.sortable:hover{color:var(--green)}
+.ot th.sorted{color:var(--green)}
+.ot th .sar{font-size:.8em;margin-left:2px}
+.ot th.h-raw.sorted,.ot th.h-gr.sorted{color:#0a0e14;text-decoration:underline}
+.obbox.ob-B .ob-box .ob-un{margin-left:auto;height:30px;padding:0 12px;border-radius:8px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#fff;background:rgba(239,68,68,.12);border:1.5px solid #ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.12)}
+.obbox.ob-B .ob-box .ob-un:hover{background:rgba(239,68,68,.28)}
+
+.obbox.ob-B .ob-box .ob-un+span{margin-left:10px}
+body.light .obbox.ob-B .ob-box .ob-un{color:#991b1b;background:#fee2e2;border-color:#dc2626}
+.obbox.ob-B .ob-box span{min-width:104px;text-align:center;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -830,6 +841,8 @@ var OB_LAYOUT=(location.search.match(/[?&]ob=([abc])/i)||[])[1];OB_LAYOUT=(OB_LA
 var _obScan={},_obCur=null,_boxWin=null,_lastHit={id:null,t:0};
 var OB_TEST=false,_obBlocked=false;try{localStorage.removeItem("sqTest");}catch(e){}
 function toggleTest(){OB_TEST=!OB_TEST;try{localStorage.setItem("sqTest",OB_TEST?"1":"0");}catch(e){}renderOrderBox();if(!_cam)startCam();}
+/* undo one accidental scan: box goes back to grey; the admin tab is left as it is */
+function unmarkBox(e,id){if(e){e.preventDefault();e.stopPropagation();}var d=_obScan[_ob]||{};var was=!!d[id]||_obCur===id;delete d[id];if(_obCur===id)_obCur=null;if(_lastHit.id===id)_lastHit={id:null,t:0};obMark();if(was&&window.toast)toast("Box "+id+" unmarked");}
 function resetScans(){if(_ob)delete _obScan[_ob];_obCur=null;_lastHit={id:null,t:0};renderOrderBox();toast&&toast("Scans reset for "+_ob);}
 function obGroups(o){var groups=parseBoxes(o.boxes_by_bin),have={};groups.forEach(function(g){have[g.bin]=true;});binsOf(o).forEach(function(b){if(!have[b])groups.push({bin:b,boxes:[]});});return groups;}
 function renderOrderBox(msg){
@@ -846,7 +859,7 @@ function renderOrderBox(msg){
     h+="<div class=ob-bin><div class=ob-bh><span class=ob-bt>BIN #"+esc(g.bin)+"</span><span class=ob-bc>"+g.boxes.length+" boxes"+(cards?" · "+cards+" cards":"")+"</span><span class=ob-bd data-bin='"+esc(g.bin)+"'>"+(bd?bd+" / "+g.boxes.length+" scanned":"")+"</span></div><div class=ob-boxes>";
     if(!g.boxes.length)h+="<span class=em>No boxes listed</span>";
     g.boxes.forEach(function(x){var c=x.id===_obCur?" cur":(done[x.id]?" done":"");
-      h+="<a class='ob-box"+c+"' data-box='"+esc(x.id)+"' href='"+BOX_URL+encodeURIComponent(x.id)+"' onclick=\"goBox('"+jq(x.id)+"');return false\" title='Open box "+esc(x.id)+" in admin scanning'><b>Box "+esc(x.id)+"</b>"+(x.id===_obCur?"<em>OPEN</em>":(done[x.id]?"<em>✓</em>":""))+(x.cards!=null?"<span>"+x.cards+"</span>":"")+"</a>";});
+      h+="<a class='ob-box"+c+"' data-box='"+esc(x.id)+"' href='"+BOX_URL+encodeURIComponent(x.id)+"' onclick=\"goBox('"+jq(x.id)+"');return false\" title='Open box "+esc(x.id)+" in admin scanning'><b>Box "+esc(x.id)+"</b>"+(x.id===_obCur?"<em>OPEN</em>":(done[x.id]?"<em>✓</em>":""))+"<button class=ob-un onclick=\"unmarkBox(event,'"+jq(x.id)+"')\" title='Unmark box "+esc(x.id)+" (scanned by accident)'>↺ Unmark</button>"+(x.cards!=null?"<span>"+x.cards+"</span>":"")+"</a>";});
     h+="</div></div>";});
   h+="</div></div><div id=camMsg class=ob-msg style='margin:0 24px 16px'></div>";
   var box=document.getElementById("obBox");box.className="mbox obbox ob-"+OB_LAYOUT+(scn&&lumOf(hc)>130?" sc-lt":"");box.style.setProperty("--sc",scn?hc:"#35e83c");box.innerHTML=h;
@@ -856,7 +869,7 @@ function obMark(){
   var o=orderBy(_ob);if(!o)return;var done=_obScan[_ob]||{},n=0,t=0;
   document.querySelectorAll("#obBox .ob-box").forEach(function(a){var id=a.getAttribute("data-box");t++;if(done[id])n++;
     a.classList.toggle("cur",id===_obCur);a.classList.toggle("done",!!done[id]&&id!==_obCur);
-    var em=a.querySelector("em");if(id===_obCur||done[id]){if(!em){em=document.createElement("em");a.insertBefore(em,a.querySelector("span"));}em.textContent=id===_obCur?"OPEN":"✓";}else if(em)em.remove();});
+    var em=a.querySelector("em");if(id===_obCur||done[id]){if(!em){em=document.createElement("em");a.insertBefore(em,a.querySelector(".ob-un")||a.querySelector("span"));}em.textContent=id===_obCur?"OPEN":"✓";}else if(em)em.remove();});
   obGroups(o).forEach(function(g){var e=document.querySelector("#obBox .ob-bd[data-bin='"+g.bin+"']"),bd=g.boxes.filter(function(x){return done[x.id];}).length;if(e)e.textContent=bd?bd+" / "+g.boxes.length+" scanned":"";});
   var c=document.getElementById("obCount"),p=document.getElementById("obProg");if(c)c.textContent="SCANNED · "+n+" / "+t;if(p)p.style.width=(t?Math.round(n/t*100):0)+"%";
   var v=document.getElementById("obNowV");if(v)v.textContent=_obCur||"—";
@@ -960,6 +973,12 @@ function pctColor(p){return p>=90?"#ef4444":p>=50?"#f5a623":"#22c55e";}
 /* ============================================================
    DATA
    ============================================================ */
+/* Refresh = re-run the Metabase question now; also runs quietly every 3 minutes */
+function refreshNow(quiet){var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
+  if(!quiet)toast("Pulling latest orders from Metabase…");
+  return load(true).then(function(){var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
+    if(!quiet||n)toast(n?n+" new order"+(n>1?"s":"")+" from Metabase":"Up to date · "+(D.orders||[]).length+" orders");});}
+setInterval(function(){var busyUI=document.querySelector(".mbg[style*='flex']");if(!document.hidden&&!busyUI)refreshNow(true);},180000);
 function load(keep){
   if(!keep)busy("Loading data…");
   return rpc("getWorkflowData").then(function(r){
@@ -1026,7 +1045,7 @@ function render(){
   document.getElementById("subtitle").textContent=tot+" orders · "+ua+" unassigned · "+Object.keys(D.assignments).length+" assigned · IPD-gated";
   var h="<div class=nav><div class=ntabs>";
   [["orders","ORDERS"],["overview","OVERVIEW"],["scanners","SCANNERS"],["assign","ASSIGN"],["team","TEAM"]].forEach(function(t){h+="<button class=\"nt"+(S.tab===t[0]?" a":"")+"\" onclick=\"st('"+t[0]+"')\">"+t[1]+"</button>";});
-  h+="</div><div class=acts><button class=ab onclick=\"load(true).then(function(){toast('Refreshed')})\">⟳ REFRESH</button>";
+  h+="</div><div class=acts><button class=ab onclick=\"refreshNow()\">⟳ REFRESH</button>";
   if(S.tab==="orders")h+="<button class=\"ab g\" onclick=copyOrders()>⧉ COPY ALL</button>";
 
   h+="<button class=\"ab r\" onclick=doR() title='Unassign every order for the whole team'>🗑 CLEAR ALL ASSIGNMENTS</button></div></div>";
@@ -1113,11 +1132,11 @@ function sheetHTML(){
     "<div class=sh-prog><i style='width:"+pct+"%'></i></div><div class=sh-body><div style='overflow:auto'>";
   if(!list.length)h+="<div class=ld>No orders assigned.</div>";
   else{
-    h+="<table class=ot><thead><tr><th class=c>Done</th><th>Order</th><th>Bins</th><th class=r>Raw</th><th class=r>Graded</th><th>Name</th><th class=c>IPD</th><th>Priority</th><th>Scanned</th><th></th></tr></thead><tbody>";
+    h+="<table class=ot><thead><tr><th class=c>Done</th><th>Order</th><th>Bins</th><th class=r>Raw</th><th class=r>Graded</th><th>Name</th><th>Category</th><th class=c>IPD</th><th>Priority</th><th>Scanned</th><th></th></tr></thead><tbody>";
     list.forEach(function(o){var on=o.order_number,dn=!!D.done[on],pri=prio(on),split=o.raw>0&&o.graded>0;
       var rc=(pri==="p1"?" r-p1":pri==="p2"?" r-p2":pri==="p3"?" r-p3":"")+(split?" r-split":"");
       h+="<tr class='"+(dn?"done":"")+rc+"'><td class='c keep'><input type=checkbox class=rcb style='accent-color:"+c+"' "+(dn?"checked":"")+" onchange=\"toggleDone('"+jq(on)+"',this.checked)\"></td>";
-      h+="<td class=ord>"+ordBoxLink(on)+(o.stale?"<span class=stale>left query</span>":"")+"</td><td>"+esc(o.total_bins)+"</td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td><td>"+esc(o.full_name)+"</td>";
+      h+="<td class=ord>"+ordBoxLink(on)+(o.stale?"<span class=stale>left query</span>":"")+"</td><td>"+esc(o.total_bins)+"</td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td><td>"+esc(o.full_name)+"</td><td>"+catChip(o.category)+"</td>";
       h+="<td class=c><b style='color:"+(IC[o.in_process_days]||"#6b7480")+"'>"+o.in_process_days+"</b></td><td>"+(pri?"<span class=prtag style='--c:"+PRI[pri].bg+"'>"+PRI[pri].label+"</span>":"")+"</td><td>"+progCell(o)+"</td><td class=keep><button class=mvb title='Unassign' style='border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1);color:#f38a8a' onclick=\"unOne('"+jq(on)+"')\">✕ Unassign</button></td></tr>";});
     h+="</tbody></table>";
   }
@@ -1293,6 +1312,25 @@ function rowCells(o,scn,pri){
   h+="<td>"+(scn?"<span class=who title='"+esc(scn)+"' style='--c:"+scColor(scn)+";background:"+scColor(scn)+"22;color:"+scColor(scn)+";border:1px solid "+scColor(scn)+"66'>"+esc(scn)+(D.done[o.order_number]?" ✓":"")+"<span title='Unassign' style='margin-left:8px;cursor:pointer;opacity:.75' onclick=\"unOne('"+jq(o.order_number)+"')\">✕</span></span>":"<span style='color:var(--muted-3)'>—</span>")+"</td>";
   return h;
 }
+/* click a column header: ascending → descending → back to the default order */
+function sortTh(k,label,cls){var on=OF.sortK===k,ar=on?(OF.sortDir>0?" ▲":" ▼"):"";
+  return "<th class='sortable"+(cls?" "+cls:"")+(on?" sorted":"")+"' onclick=\"oSort('"+k+"')\" title='Sort by "+label+"'>"+label+"<span class=sar>"+ar+"</span></th>";}
+function oSort(k){if(OF.sortK!==k){OF.sortK=k;OF.sortDir=1;}else if(OF.sortDir>0)OF.sortDir=-1;else{OF.sortK="";OF.sortDir=1;}render();}
+function sortVal(o,k){switch(k){
+  case"number":return Number(o.order_number)||0;
+  case"priority":return ({p1:1,p2:2,p3:3})[prio(o.order_number)]||9;
+  case"status":return String(o.status||"").toLowerCase();
+  case"scanned":return Number(o.pct_scanned)||(o.total_cards?(o.scanned||0)/o.total_cards:0);
+  case"full_name":return String(o.full_name||"").toLowerCase();
+  case"order_kind":return String(o.order_kind||"").toLowerCase();
+  case"due_date":var t=Date.parse(o.due_date);return isNaN(t)?9e15:t;
+  case"bins":var m=String(o.total_bins||"").match(/\d+/);return m?Number(m[0]):9e9;
+  case"category":return String(o.category||"").toLowerCase();
+  case"ipd":return Number(o.in_process_days)||0;
+  case"raw":return Number(o.raw)||0;
+  case"graded":return Number(o.graded)||0;
+  case"scanner":return String(D.assignments[o.order_number]||"~").toLowerCase();}return 0;}
+function sortOrders(list){var k=OF.sortK,d=OF.sortDir;return list.slice().sort(function(a,b){var x=sortVal(a,k),y=sortVal(b,k);if(x<y)return -d;if(x>y)return d;return 0;});}
 function rO(){
   initOF();var fo=oFilt(),ipm={};pOrders().forEach(function(o){ipm[o.in_process_days]=true;});var ipk=Object.keys(ipm).sort(function(a,b){return b-a;});
   var ps=Object.keys(OF.pris),pl=ps.length===0?"All":ps.length===1?(PRI_FILTER.filter(function(p){return p.k===ps[0];})[0]||{label:ps[0]}).label:ps.length+" selections";
@@ -1325,7 +1363,7 @@ function rO(){
   if(selA.length)h+="<button class=\"ab r\" onclick=\"doUnassign(Object.keys(OF.selOrders))\">✕ UNASSIGN "+selA.length+"</button>";
   h+=sel.length?"<button class=\"ab s\" onclick=showAssignModal()>"+(selA.length?"ASSIGN / MOVE ":"ASSIGN ")+sel.length+" · "+selC+" CARDS</button>":"<button class=\"ab s\" disabled>ASSIGN</button>";
   h+="</div></div>";
-  h+="<div class=tw id=otw><table class=ot><thead><tr><th style=width:34px></th><th>number</th><th>priority</th><th>status</th><th>scanned</th><th>full_name</th><th>order_kind</th><th>due_date</th><th>bins</th><th>category</th><th class=r>IPD</th><th class='r h-raw'>raw</th><th class='r h-gr'>graded</th><th>scanner</th></tr></thead><tbody>";
+  h+="<div class=tw id=otw><table class=ot><thead><tr><th style=width:34px></th>"+sortTh("number","number","")+sortTh("priority","priority","")+sortTh("status","status","")+sortTh("scanned","scanned","")+sortTh("full_name","full_name","")+sortTh("order_kind","order_kind","")+sortTh("due_date","due_date","")+sortTh("bins","bins","")+sortTh("category","category","")+sortTh("ipd","IPD","r")+sortTh("raw","raw","r h-raw")+sortTh("graded","graded","r h-gr")+sortTh("scanner","scanner","")+"</tr></thead><tbody>";
   function row(o,grp){var on=o.order_number,scn=D.assignments[on]||"",isSel=!!OF.selOrders[on],pri=prio(on);
     return"<tr class='"+rowStyle(isSel,pri,scn,grp)+"'><td>"+(!scn&&o.stale?"":"<input type=checkbox class=rcb "+(isSel?"checked":"")+" onclick=\"oCheck(event,'"+jq(on)+"')\">")+"</td>"+rowCells(o,scn,pri)+"</tr>";}
   if(OF.groupByBin){
@@ -1337,6 +1375,7 @@ function rO(){
         "<button class='bsel"+(all?" on":"")+"' onclick=\"oSelBin('"+jq(k)+"')\""+(ids.length?"":" disabled")+"><span class='sbx"+(all?" on":"")+"'>"+(all?"✓":"")+"</span>"+(all?"Bin selected":"Select bin")+"</button></div></td></tr>";}if(it.groupKey===null&&(i===0||g[i-1].groupKey!==null))h+="<tr class=bsep><td colspan=14>— orders with unique bins —</td></tr>";h+=row(it.order,it.groupKey!==null);});
   }else{
     var s=fo.slice().sort(function(a,b){var pa=prio(a.order_number)||"p9",pb=prio(b.order_number)||"p9";if(pa!==pb)return pa<pb?-1:1;return b.in_process_days-a.in_process_days;});
+    if(OF.sortK)s=sortOrders(s);
     OF.selSeq=s.filter(function(o){return !(!D.assignments[o.order_number]&&o.stale);}).map(function(o){return o.order_number;});
     s.forEach(function(o){h+=row(o,false);});
   }
