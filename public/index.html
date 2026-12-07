@@ -726,6 +726,37 @@ body.light .bxs{color:#0a0e14;background:color-mix(in srgb,var(--c) 22%,#fff);bo
 .ob-acts .ob-pill{white-space:nowrap;flex:none}
 .ob-head>div:first-child{min-width:0}
 .ob-head .ob-s{white-space:normal!important}
+.sh-who{display:flex;align-items:center;gap:16px;min-width:0}
+.sh-av{flex:none;width:64px;height:64px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;font-family:var(--display);font-weight:800;font-size:24px;color:#fff;
+  background:color-mix(in srgb,var(--c,#334155) 55%,#000);border:3px solid rgba(255,255,255,.85);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.sh-av.lt{color:#0a0e14;background:color-mix(in srgb,var(--c) 70%,#fff);border-color:rgba(0,0,0,.25)}
+.sh-av img{width:100%;height:100%;object-fit:cover;display:block}
+.sh-edit{height:34px;padding:0 14px;border-radius:999px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#fff;background:rgba(0,0,0,.28);border:1.5px solid rgba(255,255,255,.55);box-shadow:0 0 0 3px rgba(255,255,255,.12);white-space:nowrap}
+.sh-edit:hover{background:rgba(0,0,0,.42)}
+.sh-head.lt .sh-edit{color:#0a0e14;background:rgba(255,255,255,.4);border-color:rgba(0,0,0,.35)}
+.sh-head.has-ban .sh-name,.sh-head.has-ban .sh-stats,.sh-head.has-ban .sh-stats b{color:#fff!important;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+#pfModal{z-index:1004}
+.pfbox{width:760px;max-width:96vw;padding:0;overflow:hidden}
+.pf-h{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 24px 14px}
+.pf-t{font-family:var(--display);font-weight:800;font-size:30px}
+.pf-prev{margin:0 24px;height:118px;border-radius:14px;display:flex;align-items:center;gap:16px;padding:0 22px;border:1px solid var(--line)}
+.pf-nm{font-family:var(--display);font-weight:800;font-size:30px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+.pf-nm.lt{color:#0a0e14;text-shadow:none}
+.pf-sec{padding:16px 24px 4px}
+.pf-l{font-size:12px;font-weight:800;letter-spacing:.14em;margin-bottom:10px;color:var(--white)}
+.pf-note{letter-spacing:0;font-weight:600;font-size:12px;margin-left:8px;color:var(--white)}
+.pf-row{display:flex;gap:8px;flex-wrap:wrap}
+.pf-row .ob-pill{height:40px;display:inline-flex;align-items:center;padding:0 16px;border-radius:999px;font-size:14px;font-weight:700;color:var(--white);border:1.5px solid var(--line);background:var(--panel-2);cursor:pointer}
+.pf-sws{display:grid;grid-template-columns:repeat(12,1fr);gap:10px}
+.pf-sw{aspect-ratio:1;border-radius:50%;border:3px solid transparent;background:var(--c);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.pf-sw:hover{transform:scale(1.08)}
+.pf-sw.on{border-color:#fff;box-shadow:0 0 0 3px var(--c),0 0 14px var(--c)}
+.pf-sw.on span{color:#fff;font-weight:900;font-size:16px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.pf-sw.taken{cursor:not-allowed;background:repeating-linear-gradient(45deg,var(--c) 0 6px,color-mix(in srgb,var(--c) 45%,#000) 6px 12px);transform:none}
+.pf-sw.taken span{font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.pf-foot{display:flex;gap:10px;padding:18px 24px 22px}
+.pf-h .ob-pill{height:40px;display:inline-flex;align-items:center;padding:0 16px;border-radius:999px;font-size:14px;font-weight:700;color:var(--white);border:1.5px solid var(--line);background:var(--panel-2);cursor:pointer}
+body.light .pf-l,body.light .pf-note{color:#0f172a}
 </style>
 </head>
 <body>
@@ -826,6 +857,8 @@ function mockCall(fn,args){
     case"getWorkflowData":return JSON.parse(JSON.stringify(Object.assign({},M,{fetchedAt:new Date().toISOString(),questionId:"demo"})));
     case"assignOrders":(args[0]||[]).forEach(function(n){M.assignments[n]=args[1];delete M.done[n];});return{success:true};
     case"reassignOrder":M.assignments[args[0]]=args[2];return{success:true};
+    case"getProfiles":return JSON.parse(JSON.stringify(M.profiles||{}));
+    case"setProfile":M.profiles=M.profiles||{};var pc=(args[1]||{}).color;if(pc&&Object.keys(M.profiles).some(function(k){return k!==args[0]&&(M.profiles[k].color||"").toLowerCase()===pc.toLowerCase();}))return{error:"That color is already used"};M.profiles[args[0]]=args[1]||{};return{success:true};
     case"bulkReassignOrders":(args[0]||[]).forEach(function(m){M.assignments[m.order]=args[1];});return{success:true};
     case"unassignOrders":(args[0]||[]).forEach(function(n){delete M.assignments[n];delete M.done[n];delete M.priorities[n];});return{success:true};
     case"unassignScanner":Object.keys(M.assignments).forEach(function(k){if(M.assignments[k]===args[0]){delete M.assignments[k];delete M.done[k];}});return{success:true};
@@ -1004,7 +1037,7 @@ function people(){return D.scanners.filter(function(n){return !isEOD(n);});}
 function eods(){return D.scanners.filter(isEOD);}
 function lumOf(c){var m=/^#([0-9a-f]{6})$/i.exec(c||"");if(!m)return 0;var v=parseInt(m[1],16);return 0.299*(v>>16)+0.587*(v>>8&255)+0.114*(v&255);}
 function isLight(c){var m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return false;var v=parseInt(m[1],16),r=v>>16,g=v>>8&255,b=v&255;return(0.299*r+0.587*g+0.114*b)>165;}
-function scColor(n){if(SC_COLORS[n])return SC_COLORS[n];var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))%360;return"hsl("+h+",65%,48%)";}
+function scColor(n){if(PROFILES[n]&&PROFILES[n].color)return PROFILES[n].color;if(SC_COLORS[n])return SC_COLORS[n];var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))%360;return"hsl("+h+",65%,48%)";}
 function toast(m){var t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove("on");},2200);}
 var _cf=null;
 function ask(title,msg,ok,cb){_cf=cb;document.getElementById("cfTitle").textContent=title;document.getElementById("cfMsg").textContent=msg;document.getElementById("cfOk").textContent=ok;document.getElementById("cfModal").style.display="flex";}
@@ -1027,7 +1060,7 @@ var _refreshing=false;
 function refLabel(b,t){var up=b.id==="refBtn";return up?t.toUpperCase():t;}
 function refUI(on){_refreshing=on;document.querySelectorAll(".refbtn").forEach(function(b){b.classList.toggle("refing",on);b.classList.remove("refok");b.disabled=on;b.innerHTML="<span class=refi>⟳</span> "+refLabel(b,on?"Refreshing…":"Refresh");});}
 function refDone(){document.querySelectorAll(".refbtn").forEach(function(b){b.classList.add("refok");b.innerHTML=refLabel(b,"✓ Updated");});clearTimeout(refDone._t);refDone._t=setTimeout(function(){document.querySelectorAll(".refbtn").forEach(function(b){b.classList.remove("refok");if(!_refreshing)b.innerHTML="<span class=refi>⟳</span> "+refLabel(b,"Refresh");});},2000);}
-function refreshNow(quiet){if(_refreshing)return Promise.resolve();refUI(true);var t0=Date.now();var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
+function refreshNow(quiet){if(_refreshing)return Promise.resolve();refUI(true);loadProfiles();var t0=Date.now();var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
   if(!quiet)toast("Pulling latest orders from Metabase…");
   return load(true).catch(function(e){toast("Refresh failed: "+(e&&e.message||e));}).then(function(){return new Promise(function(r){setTimeout(r,Math.max(0,1200-(Date.now()-t0)));});}).then(function(){refUI(false);refDone();autoArm();var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
     if(!quiet||n)toast(n?n+" new order"+(n>1?"s":"")+" from Metabase":"Up to date · "+(D.orders||[]).length+" orders");});}
@@ -1101,6 +1134,38 @@ function groupByBinSort(orders){
 /* ============================================================
    RENDER
    ============================================================ */
+/* ===== scanner profiles: avatar, banner colour (unique), banner photo — saved in Neon ===== */
+var PROFILES={};
+var PF_PALETTE=["#3b82f6","#22d3ee","#a855f7","#f472b6","#2dd4bf","#ef4444","#d946ef","#6366f1","#f97316","#22c55e","#93c5fd","#facc15","#a3e635","#b45309","#cbd5e1","#be123c","#78716c",
+  "#0ea5e9","#14b8a6","#8b5cf6","#ec4899","#f43f5e","#10b981","#eab308","#84cc16","#06b6d4","#7c3aed","#db2777","#ea580c","#65a30d","#0f766e","#1d4ed8","#9333ea","#c2410c","#4d7c0f","#475569"];
+function loadProfiles(){return rpc("getProfiles").then(function(r){if(r&&!r.error){PROFILES=r;render();}}).catch(function(){});}
+function initials(n){return n.split(/\s+/).filter(Boolean).map(function(w){return w[0];}).join("").slice(0,2).toUpperCase();}
+function avatarHTML(n,cls){var pf=PROFILES[n]||{},c=scColor(n);
+  return pf.avatar?"<span class='"+cls+"'><img src='"+pf.avatar+"' alt=''></span>":"<span class='"+cls+(isLight(c)?" lt":"")+"' style='--c:"+c+"'>"+esc(initials(n))+"</span>";}
+function colorOwner(col,me){col=String(col).toLowerCase();var who="";(D&&D.scanners||Object.keys(SC_COLORS)).forEach(function(n){if(n!==me&&String(scColor(n)).toLowerCase()===col)who=n;});return who;}
+var _pf=null;
+function openProfile(n){var pf=PROFILES[n]||{};_pf={n:n,color:scColor(n),avatar:pf.avatar||"",banner:pf.banner||""};ensurePfModal();renderPf();document.getElementById("pfModal").style.display="flex";}
+function ensurePfModal(){if(document.getElementById("pfModal"))return;var d=document.createElement("div");d.id="pfModal";d.className="mbg";d.onclick=function(e){if(e.target===d)closePf();};
+  d.innerHTML="<div class='mbox pfbox' id=pfBox></div><input type=file id=pfAvFile accept='image/*' style='display:none' onchange=\"pfFile(this,'avatar')\"><input type=file id=pfBnFile accept='image/*' style='display:none' onchange=\"pfFile(this,'banner')\">";document.body.appendChild(d);}
+function closePf(){var m=document.getElementById("pfModal");if(m)m.style.display="none";_pf=null;}
+function renderPf(){if(!_pf)return;var n=_pf.n,c=_pf.color,lt=isLight(c);
+  var prev="<div class=pf-prev style='background-color:"+c+(_pf.banner?";background-image:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.15) 60%,rgba(0,0,0,.45)),url("+_pf.banner+");background-size:cover;background-position:center":"")+"'>"+
+    (_pf.avatar?"<span class=sh-av><img src='"+_pf.avatar+"'></span>":"<span class='sh-av"+(lt?" lt":"")+"' style='--c:"+c+"'>"+esc(initials(n))+"</span>")+
+    "<span class='pf-nm"+(lt&&!_pf.banner?" lt":"")+"'>"+esc(n)+"</span></div>";
+  var sw=PF_PALETTE.map(function(col){var own=colorOwner(col,n),on=col.toLowerCase()===String(c).toLowerCase();
+    return "<button class='pf-sw"+(on?" on":"")+(own?" taken":"")+"' style='--c:"+col+"' "+(own?"disabled title='Used by "+esc(own)+"'":"title='"+col+"' onclick=\"pfColor('"+col+"')\"")+">"+(own?"<span>"+esc(initials(own))+"</span>":on?"<span>✓</span>":"")+"</button>";}).join("");
+  document.getElementById("pfBox").innerHTML="<div class=pf-h><div><div class=ob-k>EDIT PROFILE</div><div class=pf-t>"+esc(n)+"</div></div><button class='mini ob-pill' onclick=closePf()>✕ Close</button></div>"+prev+
+    "<div class=pf-sec><div class=pf-l>PHOTO</div><div class=pf-row><button class='mini ob-pill' onclick=\"document.getElementById('pfAvFile').click()\">📷 Upload photo</button>"+(_pf.avatar?"<button class='mini ob-pill' onclick=\"_pf.avatar='';renderPf()\">✕ Remove photo</button>":"")+"</div></div>"+
+    "<div class=pf-sec><div class=pf-l>BANNER COLOR <span class=pf-note>colors with initials are taken by someone else</span></div><div class=pf-sws>"+sw+"</div></div>"+
+    "<div class=pf-sec><div class=pf-l>BANNER PHOTO</div><div class=pf-row><button class='mini ob-pill' onclick=\"document.getElementById('pfBnFile').click()\">🖼️ Upload banner photo</button>"+(_pf.banner?"<button class='mini ob-pill' onclick=\"_pf.banner='';renderPf()\">✕ Remove banner photo</button>":"")+"</div></div>"+
+    "<div class=pf-foot><button class=mcan onclick=closePf()>Cancel</button><button class=big style='flex:1' onclick=savePf()>SAVE</button></div>";}
+function pfColor(col){if(!_pf)return;if(colorOwner(col,_pf.n)){toast("That color is taken");return;}_pf.color=col;renderPf();}
+/* shrink photos before saving: avatar 240px square, banner 1600×280 */
+function pfFile(inp,kind){var f=inp.files&&inp.files[0];inp.value="";if(!f||!_pf)return;var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){
+    var W=kind==="avatar"?240:1600,H=kind==="avatar"?240:280,cv=document.createElement("canvas");cv.width=W;cv.height=H;var cx=cv.getContext("2d"),k=Math.max(W/im.width,H/im.height),w=im.width*k,h=im.height*k;
+    cx.drawImage(im,(W-w)/2,(H-h)/2,w,h);_pf[kind]=cv.toDataURL("image/jpeg",.82);renderPf();};im.onerror=function(){toast("Couldn't read that image");};im.src=rd.result;};rd.readAsDataURL(f);}
+function savePf(){if(!_pf)return;var n=_pf.n,data={color:_pf.color,avatar:_pf.avatar,banner:_pf.banner};busy("Saving…");
+  rpc("setProfile",[n,data]).then(function(r){if(r&&r.error)throw new Error(r.error);PROFILES[n]=data;closePf();render();toast("Saved "+n);}).catch(fail);}
 function render(){
   var tot=D.orders.length,ua=D.orders.filter(function(o){return !D.assignments[o.order_number];}).length;
   document.getElementById("subtitle").textContent=tot+" orders · "+ua+" unassigned · "+Object.keys(D.assignments).length+" assigned · IPD-gated";
@@ -1187,7 +1252,8 @@ function sheetHTML(){
   var n=S.view,d=sd[n],c=scColor(n),tc=d.raw+d.graded,pct=tc?Math.round(d.doneCards/tc*100):0;
   var list=d.list.slice().sort(function(a,b){var pa=prio(a.order_number)||"p9",pb=prio(b.order_number)||"p9";if(pa!==pb)return pa<pb?-1:1;return b.in_process_days-a.in_process_days;});
   var doneN=list.filter(function(o){return D.done[o.order_number];}).length;
-  h+="<div class=sheet><div class='sh-head"+(isLight(c)?" lt":"")+"' style='background:"+c+"'><div class=sh-name>"+esc(n)+"</div><div class=sh-stats>"+
+  var pf=PROFILES[n]||{},bimg=pf.banner?";background-image:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.15) 60%,rgba(0,0,0,.45)),url("+pf.banner+");background-size:cover;background-position:center":"";
+  h+="<div class=sheet><div class='sh-head"+(isLight(c)&&!pf.banner?" lt":"")+(pf.banner?" has-ban":"")+"' style='background-color:"+c+bimg+"'><div class=sh-who>"+avatarHTML(n,"sh-av")+"<div class=sh-name>"+esc(n)+"</div><button class=sh-edit onclick=\"openProfile('"+jq(n)+"')\" title='Edit photo, banner color or banner photo'>✎ Edit</button></div><div class=sh-stats>"+
     "<div>ORDERS<b>"+d.orders+"</b></div><div>RAW<b>"+d.raw+"</b></div><div>GRADED<b>"+d.graded+"</b></div><div>TOTAL<b>"+tc+"</b></div><div>DONE<b>"+pct+"%</b></div></div>"+
     "<div class=sh-acts><button class=sh-btn onclick=copyLink() title='Copy a link to this list'>⧉ Link</button><button class='sh-x refbtn"+(_refreshing?" refing":"")+"' onclick=refreshNow()"+(_refreshing?" disabled":"")+" title='Pull the latest orders from Metabase'><span class=refi>⟳</span> "+(_refreshing?"Refreshing…":"Refresh")+"</button><button class=sh-x onclick=closeSheet() title='Close (Esc)'>✕ Close</button></div></div>"+
     "<div class=sh-prog><i style='width:"+pct+"%'></i></div><div class=sh-body><div style='overflow:auto'>";
@@ -1522,10 +1588,10 @@ function doR(){ask("Clear all scan assignments","This unassigns every order for 
 function toggleTheme(){document.body.classList.toggle("light");var on=document.body.classList.contains("light");try{localStorage.setItem("sq_theme",on?"light":"dark");}catch(e){}
   document.getElementById("themeIcon").innerHTML=on?'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';}
 try{if(localStorage.getItem("sq_theme")==="light")toggleTheme();}catch(e){}
-document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.getElementById("obModal").style.display==="flex"){closeOrderBox();return;}if(e.key==="Escape"&&document.getElementById("cfModal").style.display!=="flex"&&document.getElementById("raModal").style.display!=="flex"&&document.getElementById("shModal").style.display==="flex"){closeSheet();return;}if(e.key==="Escape")["raModal","priModal","catModal"].forEach(closeM);cfNo();});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.getElementById("obModal").style.display==="flex"){closeOrderBox();return;}if(e.key==="Escape"&&document.getElementById("cfModal").style.display!=="flex"&&document.getElementById("raModal").style.display!=="flex"&&document.getElementById("shModal").style.display==="flex"){closeSheet();return;}if(e.key==="Escape"&&document.getElementById("pfModal")&&document.getElementById("pfModal").style.display==="flex"){closePf();return;}if(e.key==="Escape")["raModal","priModal","catModal"].forEach(closeM);cfNo();});
 /* keep scanner lists in sync for everyone (state only changes, cheap) */
 setInterval(function(){if(document.hidden)return;if(S.tab!=="overview"&&S.tab!=="scanners")return;if(document.querySelector(".mbg[style*=flex]"))return;load(true);},60000);
-load();
+load().then(loadProfiles);
 </script>
 </body>
 </html>

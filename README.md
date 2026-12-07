@@ -33,6 +33,10 @@ Matched by name, ignoring case and spaces:
 - **⟳ REFRESH** re-runs Metabase question 2636 right then (skips Metabase's cache), keeps your assignments, and tells you how many new orders came in. While it runs the button turns green and says REFRESHING…, then ✓ UPDATED. The **AUTO** toggle next to it (Off / 15 min / 30 min, remembered per browser) refreshes on its own and shows a countdown; it waits while a pop-up or scanner page is open.
 - Click any ORDERS column header to sort (▲ then ▼, third click goes back to the default order).
 
+## Scanner profiles
+- On a scanner's page, **✎ Edit** next to the name: upload a photo (shown in the circle), pick a banner color (colors other people already use are striped with their initials and can't be picked), or upload a banner photo.
+- Saved in Neon table `sq_profiles` (created automatically), so everyone sees it. Photos are shrunk before saving (photo 240px, banner 1600×280). A new banner color is used everywhere that scanner's color shows.
+
 ## Order pop-up (scanner page → click an order #)
 - Left: each bin and its boxes. Grey = not scanned, green = scanned, scanner's color + OPEN = the box open in admin.
 - Right: the camera starts on its own and reads box QR codes and barcodes.

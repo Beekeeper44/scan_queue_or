@@ -64,7 +64,22 @@ const FNS = {
     if (!(await db.setDone(on, d))) return { error: 'Order not found in assignments' };
     return { success: true };
   },
-  removeAllAssignments: async () => ({ success: true, removed: await db.removeAll() })
+  removeAllAssignments: async () => ({ success: true, removed: await db.removeAll() }),
+  getProfiles: async () => {
+    const out = {};
+    (await db.getProfiles()).forEach(r => { out[r.scanner] = { color: r.color, avatar: r.avatar, banner: r.banner }; });
+    return out;
+  },
+  setProfile: async (scanner, p) => {
+    if (!SCANNERS.includes(scanner)) throw new Error('Unknown scanner: ' + scanner);
+    p = p || {};
+    if (p.color && !/^#[0-9a-f]{6}$/i.test(p.color)) throw new Error('Bad color');
+    for (const k of ['avatar', 'banner']) {
+      if (p[k] && !/^data:image\/(jpeg|png|webp);base64,/.test(p[k])) throw new Error('Bad image');
+      if (p[k] && p[k].length > 900000) throw new Error('Image too large');
+    }
+    return db.setProfile(scanner, p.color, p.avatar, p.banner);
+  }
 };
 
 module.exports = async (req, res) => {
