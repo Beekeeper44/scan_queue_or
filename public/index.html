@@ -660,7 +660,7 @@ body.light .ob-acts .ob-pill.ob-test.on{color:#0a0e14!important;background:#fde6
 .ob-why{font-size:13px;line-height:1.5;color:var(--white)}
 .ob-msg.ok:has(.ob-openbtn){background:rgba(53,232,60,.08);border:1.5px solid var(--green);box-shadow:0 0 0 3px rgba(53,232,60,.14)}
 body.light .ob-why{color:#0f172a}
-.ob-box{cursor:default}.obbox.ob-B .ob-box:not(.cur):not(.done):hover{background:rgba(148,163,184,.08);border-color:#64748b}body.light .obbox.ob-B .ob-box:not(.cur):not(.done):hover{background:#f1f5f9}
+.ob-box{cursor:pointer;user-select:none}
 .ob-tap{all:unset;cursor:pointer;display:block;width:100%;text-align:center;color:#fff;font:inherit;font-size:17px;font-weight:700}
 .ob-tap b{font-size:20px}
 .ob-ban,.obbox .ob-ban{display:none!important}
@@ -838,7 +838,7 @@ function renderOrderBox(msg){
     h+="<div class=ob-bin><div class=ob-bh><span class=ob-bt>BIN #"+esc(g.bin)+"</span><span class=ob-bc>"+g.boxes.length+" boxes"+(cards?" · "+cards+" cards":"")+"</span><span class=ob-bd data-bin='"+esc(g.bin)+"'>"+(bd?bd+" / "+g.boxes.length+" scanned":"")+"</span></div><div class=ob-boxes>";
     if(!g.boxes.length)h+="<span class=em>No boxes listed</span>";
     g.boxes.forEach(function(x){var c=x.id===_obCur?" cur":(done[x.id]?" done":"");
-      h+="<div class='ob-box"+c+"' data-box='"+esc(x.id)+"'><b>Box "+esc(x.id)+"</b>"+(x.id===_obCur?"<em>OPEN</em>":(done[x.id]?"<em>✓</em>":""))+(x.cards!=null?"<span>"+x.cards+"</span>":"")+"</div>";});
+      h+="<a class='ob-box"+c+"' data-box='"+esc(x.id)+"' href='"+BOX_URL+encodeURIComponent(x.id)+"' onclick=\"goBox('"+jq(x.id)+"');return false\" title='Open box "+esc(x.id)+" in admin scanning'><b>Box "+esc(x.id)+"</b>"+(x.id===_obCur?"<em>OPEN</em>":(done[x.id]?"<em>✓</em>":""))+(x.cards!=null?"<span>"+x.cards+"</span>":"")+"</a>";});
     h+="</div></div>";});
   h+="</div></div><div id=camMsg class=ob-msg style='margin:0 24px 16px'></div>";
   var box=document.getElementById("obBox");box.className="mbox obbox ob-"+OB_LAYOUT+(scn&&lumOf(hc)>130?" sc-lt":"");box.style.setProperty("--sc",scn?hc:"#35e83c");box.innerHTML=h;
