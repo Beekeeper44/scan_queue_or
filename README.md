@@ -21,13 +21,21 @@ Orders come from Metabase question 2636. Assignments, priorities and Done checks
 
 ## Metabase columns it reads
 Matched by name, ignoring case and spaces:
-`order_number` (or `number`, required), `total_bins`, `raw`, `graded`, `status`, `full_name`, `order_kind`, `due_date`, `in_process_days`, `category`, `priority` (P1/P2/P3), `url`, and scan progress: `scanned`, `total_cards`, `pct_scanned`, `first_scanned_by`, `first_scan_time`.
+`order_number` (or `number`, required), `total_bins`, `raw`, `graded`, `status`, `full_name`, `order_kind`, `due_date`, `in_process_days`, `category`, `priority` (P1/P2/P3), `url`, scan progress: `scanned`, `total_cards`, `pct_scanned`, `first_scanned_by`, `first_scan_time`, and `boxes_by_bin` (format `#81: 793 (12), 1283 (12) | #82: 2276 (12)`) for the order pop-up.
 `order_kind` decides the pipeline: `slabpack_grade_and_vault` → Slabpack; `grade_and_vault_paid / grade_and_return_paid / grade_and_vault_promo / grade_and_return_promo` → Customers.
 
 ## If something's wrong
 - **Still shows DEMO DATA:** `METABASE_API_KEY` or `DATABASE_URL` is missing, or you haven't redeployed.
 - **Red error about Metabase:** the key can't run question 2636, or the question ID is wrong.
 - **0 orders:** the status values in 2636 aren't exactly `pending_scan` / `pending_customer_support`. Set `WORKFLOW_STATUSES` to match, or `*`.
+
+## Order pop-up (scanner page → click an order #)
+- Left: each bin and its boxes. Grey = not scanned, green = scanned, scanner's color + OPEN = the box open in admin.
+- Right: the camera starts on its own and reads box QR codes and barcodes.
+- Each scan opens `https://admin.arenaclub.com/scanning?boxId=<box>` in one admin tab; the next scan replaces that tab's page.
+- The camera needs the https Vercel site and camera permission (it's blocked in the artifact preview).
+- First scan: if Chrome blocks the pop-up, click **Allow pop-ups for this site** once.
+- `public/jsQR.js` and `public/zxing.js` are the bundled QR/barcode readers (they work on iPhone too).
 
 ## Tabs
 ORDERS · OVERVIEW · SCANNERS (each scanner's page, shareable with `?scanner=Name`) · ASSIGN · TEAM.
