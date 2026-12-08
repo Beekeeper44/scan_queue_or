@@ -59,5 +59,5 @@ ORDERS · OVERVIEW · SCANNERS (each scanner's page, shareable with `?scanner=Na
 ## History
 The HISTORY tab (replaces ASSIGN) shows the same stats as OVERVIEW for a Day, Week or Month, added up:
 scanners, orders, raw, graded, cards scanned, total cards, bins, top kind and % done, per scanner with a TOTAL row.
-Every order on someone's list is logged per day (Los Angeles time) in Neon `sq_work_log`; ticking Done marks it.
+Every order on someone's list is logged per day (Los Angeles time) in Neon `sq_work_log`. Ticking Done stamps `done_at`, so an order counts as scanned on the day it was ticked.
 An order on a list for several days counts once in a week or month. The log is kept after Clear all assignments.
