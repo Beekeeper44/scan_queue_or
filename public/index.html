@@ -1084,10 +1084,11 @@ var _refreshing=false;
 function refLabel(b,t){var up=b.id==="refBtn";return up?t.toUpperCase():t;}
 function refUI(on){_refreshing=on;document.querySelectorAll(".refbtn").forEach(function(b){b.classList.toggle("refing",on);b.classList.remove("refok");b.disabled=on;b.innerHTML="<span class=refi>⟳</span> "+refLabel(b,on?"Refreshing…":"Refresh");});}
 function refDone(){document.querySelectorAll(".refbtn").forEach(function(b){b.classList.add("refok");b.innerHTML=refLabel(b,"✓ Updated");});clearTimeout(refDone._t);refDone._t=setTimeout(function(){document.querySelectorAll(".refbtn").forEach(function(b){b.classList.remove("refok");if(!_refreshing)b.innerHTML="<span class=refi>⟳</span> "+refLabel(b,"Refresh");});},2000);}
-function refreshNow(quiet){if(_refreshing)return Promise.resolve();refUI(true);loadProfiles();var t0=Date.now();var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
+function refreshNow(quiet){if(_refreshing)return Promise.resolve();refUI(true);HS.cache={};var t0=Date.now();var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
   if(!quiet)toast("Pulling latest orders from Metabase…");
-  return load(true).catch(function(e){toast("Refresh failed: "+(e&&e.message||e));}).then(function(){return new Promise(function(r){setTimeout(r,Math.max(0,1200-(Date.now()-t0)));});}).then(function(){refUI(false);var om=document.getElementById("obModal");if(_ob&&om&&om.style.display==="flex")renderOrderBox();refDone();autoArm();var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
-    if(!quiet||n)toast(n?n+" new order"+(n>1?"s":"")+" from Metabase":"Up to date · "+(D.orders||[]).length+" orders");});}
+  /* whole app: orders + assignments + Done checks, profiles, history */
+  return Promise.all([load(true),loadProfiles()]).catch(function(e){toast("Refresh failed: "+(e&&e.message||e));}).then(function(){render();if(S.tab==="history")hLoad(hRange(),true);return new Promise(function(r){setTimeout(r,Math.max(0,1200-(Date.now()-t0)));});}).then(function(){refUI(false);var om=document.getElementById("obModal");if(_ob&&om&&om.style.display==="flex")renderOrderBox();refDone();autoArm();var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
+    if(!quiet||n)toast(n?n+" new order"+(n>1?"s":"")+" from Metabase":"Everything up to date · "+(D.orders||[]).length+" orders");});}
 /* auto refresh: Off / 15 min / 30 min, remembered in this browser */
 var AUTO_MIN=0;try{AUTO_MIN=Number(localStorage.getItem("sqAuto")||0)||0;}catch(e){}
 var _autoNext=0;function autoArm(){_autoNext=AUTO_MIN?Date.now()+AUTO_MIN*60000:0;autoUI();}
