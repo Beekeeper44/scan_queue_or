@@ -28,6 +28,22 @@ async function getWorkflowData() {
       seen[r.order_number] = true;
     }
   });
+  // Orders that left the question: look up where they are now (status, boxes, scanned).
+  const stale = orders.filter(o => o.stale);
+  if (stale.length) {
+    try {
+      const live = {};
+      (await mb.fetchLookup(stale.map(o => o.order_number))).forEach(r => { live[r.order_number] = r; });
+      stale.forEach(o => {
+        const r = live[String(o.order_number)];
+        if (!r) return;
+        o.live_status = r.status;
+        o.all_scanned = r.all_scanned;
+        if (r.total_cards) { o.total_cards = r.total_cards; o.scanned = r.scanned; o.pct_scanned = Math.round(r.scanned * 1000 / r.total_cards) / 10; }
+        if (r.boxes_by_bin) o.boxes_by_bin = r.boxes_by_bin;
+      });
+    } catch (e) { console.error('status lookup failed', e.message); }
+  }
   const kinds = {};
   orders.forEach(o => { if (o.order_kind) kinds[o.order_kind] = true; });
   const allKinds = Object.keys(kinds).sort();
@@ -65,6 +81,11 @@ const FNS = {
     return { success: true };
   },
   removeAllAssignments: async () => ({ success: true, removed: await db.removeAll() }),
+  getHistory: async (from, to) => {
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    if (!re.test(from) || !re.test(to)) throw new Error('Bad dates');
+    return { rows: await db.getHistory(from, to) };
+  },
   getProfiles: async () => {
     const out = {};
     (await db.getProfiles()).forEach(r => { out[r.scanner] = { color: r.color, avatar: r.avatar, banner: r.banner }; });

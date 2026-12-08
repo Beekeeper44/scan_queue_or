@@ -757,6 +757,19 @@ body.light .bxs{color:#0a0e14;background:color-mix(in srgb,var(--c) 22%,#fff);bo
 .pf-foot{display:flex;gap:10px;padding:18px 24px 22px}
 .pf-h .ob-pill{height:40px;display:inline-flex;align-items:center;padding:0 16px;border-radius:999px;font-size:14px;font-weight:700;color:var(--white);border:1.5px solid var(--line);background:var(--panel-2);cursor:pointer}
 body.light .pf-l,body.light .pf-note{color:#0f172a}
+.bxs.lq{font-size:11.5px;padding:2px 9px;margin-left:8px;vertical-align:middle}
+.ob-lq{margin-top:10px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:4px}.ob-lq .bxs.lq{font-size:14px;padding:4px 12px;background:rgba(10,14,20,.55);color:#fff}
+.ob-head>div:first-child{flex:1}.ob-lq{white-space:nowrap}.ob-head .ob-s{white-space:nowrap!important}
+.h-lbl{font-size:17px;min-width:260px;text-align:center;color:var(--white)}
+.hbars{display:flex;align-items:flex-end;gap:6px;height:220px}
+.hb{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;height:100%}
+.hbv{font-size:12px;font-weight:700;color:var(--white);height:16px}
+.hbt{flex:1;width:100%;max-width:56px;display:flex;align-items:flex-end;border-radius:6px;background:color-mix(in srgb,var(--white) 4%,transparent)}
+.hbf{width:100%;border-radius:6px 6px 0 0;box-shadow:0 0 12px color-mix(in srgb,var(--green) 25%,transparent);min-height:2px}
+.hbl{font-size:12px;font-weight:700;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hshare{display:inline-block;vertical-align:middle;width:160px;height:8px;border-radius:99px;background:color-mix(in srgb,var(--white) 8%,transparent);overflow:hidden}.hshare div{height:100%;border-radius:99px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle}
+body.light .h-lbl,body.light .hbv,body.light .hbl{color:#0f172a}
 </style>
 </head>
 <body>
@@ -849,6 +862,10 @@ function mockInit(){
   [["Connor Kangas","Daniel Beaton"],["Aida Serratos","Eli Myers"],["Joseph Carver","Garrett Woffinden"]].forEach(function(pr,i){var g=spare[i];if(!g)return;a[g[0].order_number]=pr[0];a[g[1].order_number]=pr[1];});
   /* one assigned order that has since left the Metabase query */
   var gone=(spare[3]||[orders[orders.length-1]])[0];a[gone.order_number]="Colin Nichols";gone.stale=true;
+  var lq=[["Colin Nichols","pending_grading",true],["Colin Nichols","pending_slabbing",false],["Aida Serratos","pending_customer_support",false]];
+  gone.live_status="pending_slabbing";gone.all_scanned=false;gone.scanned=Math.floor((gone.raw+gone.graded)*0.4);gone.total_cards=gone.raw+gone.graded;
+  lq.forEach(function(x,i){var o=(spare[4+i]||[])[0];if(!o)return;a[o.order_number]=x[0];o.stale=true;o.live_status=x[1];o.all_scanned=x[2];o.total_cards=o.raw+o.graded;o.scanned=x[2]?o.total_cards:Math.floor(o.total_cards*0.5);
+    o.boxes_by_bin=String(o.boxes_by_bin||"").replace(/\((\d+), (\d+) scanned, [a-z_]+\)/g,function(m,c){return "("+c+", "+(x[2]?c:Math.floor(c/2))+" scanned, "+(x[2]?"pending_grading":x[1])+")";});});
   MOCK={orders:orders,scanners:scanners,allKinds:slab.concat(cust),slabpackKinds:slab,customerKinds:cust,otherKinds:[],assignments:a,priorities:p,done:dn};
 }
 function mockCall(fn,args){
@@ -863,6 +880,7 @@ function mockCall(fn,args){
     case"unassignOrders":(args[0]||[]).forEach(function(n){delete M.assignments[n];delete M.done[n];delete M.priorities[n];});return{success:true};
     case"unassignScanner":Object.keys(M.assignments).forEach(function(k){if(M.assignments[k]===args[0]){delete M.assignments[k];delete M.done[k];}});return{success:true};
     case"setPriority":if(args[1])M.priorities[args[0]]=args[1];else delete M.priorities[args[0]];return{success:true};
+    case"getHistory":return{rows:mockHistory(args[0],args[1])};
     case"setDone":if(args[1])M.done[args[0]]=true;else delete M.done[args[0]];return{success:true};
     case"removeAllAssignments":M.assignments={};M.priorities={};M.done={};return{success:true};
   }
@@ -898,6 +916,12 @@ var BOX_URL="https://admin.arenaclub.com/scanning?boxId=";
 /* the box's own status from admin (same pill as the admin box page) */
 var BOX_ST={pending_scan:["Pending Scan","#7ee83a"],pending_slabbing:["Pending Slabbing","#d17bd8"],pending_customer_support:["Pending Customer Support","#a21cf0"],
   pending_rejection:["Pending Rejection","#ef4444"],pending_grading:["Pending Grading","#3b82f6"],pending_assembly:["Pending Assembly","#f59e0b"],pending_review:["Pending Review","#22d3ee"]};
+/* an order that left the Pending Scan question: show where it is now (status lookup) */
+function staleTag(o){if(!o.stale)return"";if(!o.live_status)return"<span class=stale>left query</span>";
+  if(o.all_scanned)return"<i class='bxs lq' style='--c:#22c55e'>✓ All scanned · Pending Grading</i>";
+  var d=BOX_ST[o.live_status]||[o.live_status.replace(/_/g," ").replace(/\b\w/g,function(c){return c.toUpperCase();}),"#94a3b8"];
+  var n=o.total_cards?(" · "+(o.scanned||0)+"/"+o.total_cards+" scanned"):"";
+  return"<i class='bxs lq' style='--c:"+d[1]+"'>"+esc(d[0])+n+"</i>";}
 function boxStatus(st){if(!st)return"";var d=BOX_ST[st]||[st.replace(/_/g," ").replace(/\b\w/g,function(c){return c.toUpperCase();}),"#94a3b8"];
   return"<i class=bxs style='--c:"+d[1]+"'>"+esc(d[0])+"</i>";}
 function boxStat(x){if(x.scanned==null||x.cards==null)return"";var n=x.scanned,t=x.cards;
@@ -931,8 +955,8 @@ function renderOrderBox(msg){
   var nBox=groups.reduce(function(a,g){return a+g.boxes.length;},0),nDone=0,scn=D.assignments[_ob]||"";
   groups.forEach(function(g){g.boxes.forEach(function(x){if(done[x.id])nDone++;});});
   var hc=scn?scColor(scn):"";
-  var h="<div class='ob-head"+(scn?" col":"")+(scn&&isLight(hc)?" lt":"")+"'"+(scn?" style='background:"+hc+"'":"")+"><div><div class=ob-k>ORDER</div><div class=ob-n>"+esc(_ob)+"</div><div class=ob-s>"+esc(o.full_name||"")+" · "+(o.raw+o.graded)+" cards"+(scn?" · "+esc(scn):"")+"</div></div>"+
-    "<div class=ob-acts><button class='mini ob-pill' onclick=resetScans()>↺ Reset scans</button><button class='mini ob-pill' onclick=\"copyOrd('"+jq(_ob)+"')\">⧉ Copy order #</button><a class='mini ob-pill' href='"+SCAN_URL+"' target=_blank rel=noopener onclick=\"copyOrd('"+jq(_ob)+"')\">Admin scan ↗</a><button class='mini ob-pill' onclick=closeOrderBox()>✕ Close</button></div></div>";
+  var h="<div class='ob-head"+(scn?" col":"")+(scn&&isLight(hc)?" lt":"")+"'"+(scn?" style='background:"+hc+"'":"")+"><div><div class=ob-k>ORDER</div><div class=ob-n>"+esc(_ob)+"</div><div class=ob-s>"+esc(o.full_name||"")+" · "+(o.raw+o.graded)+" cards"+(scn?" · "+esc(scn):"")+"</div>"+(o.stale?"<div class=ob-lq>"+(o.live_status?"Left Pending Scan · now ":"")+staleTag(o)+"</div>":"")+"</div>"+
+    "<div class=ob-acts><button class='mini ob-pill refbtn"+(_refreshing?" refing":"")+"' onclick=refreshNow()"+(_refreshing?" disabled":"")+" title='Pull the latest orders and box statuses from Metabase'><span class=refi>⟳</span> "+(_refreshing?"Refreshing…":"Refresh")+"</button><button class='mini ob-pill' onclick=resetScans()>↺ Reset scans</button><button class='mini ob-pill' onclick=\"copyOrd('"+jq(_ob)+"')\">⧉ Copy order #</button><a class='mini ob-pill' href='"+SCAN_URL+"' target=_blank rel=noopener onclick=\"copyOrd('"+jq(_ob)+"')\">Admin scan ↗</a><button class='mini ob-pill' onclick=closeOrderBox()>✕ Close</button></div></div>";
   h+="<div class=ob-body><div class=ob-left><div class=ob-sec><span>BINS · "+groups.length+"</span><span>BOXES · "+nBox+"</span><span id=obCount>SCANNED · "+nDone+" / "+nBox+"</span><div class=ob-prog><i id=obProg style='width:"+(nBox?Math.round(nDone/nBox*100):0)+"%'></i></div></div>";
   if(!groups.length)h+="<div class=em>No bins listed for this order.</div>";
   groups.forEach(function(g){
@@ -1062,7 +1086,7 @@ function refUI(on){_refreshing=on;document.querySelectorAll(".refbtn").forEach(f
 function refDone(){document.querySelectorAll(".refbtn").forEach(function(b){b.classList.add("refok");b.innerHTML=refLabel(b,"✓ Updated");});clearTimeout(refDone._t);refDone._t=setTimeout(function(){document.querySelectorAll(".refbtn").forEach(function(b){b.classList.remove("refok");if(!_refreshing)b.innerHTML="<span class=refi>⟳</span> "+refLabel(b,"Refresh");});},2000);}
 function refreshNow(quiet){if(_refreshing)return Promise.resolve();refUI(true);loadProfiles();var t0=Date.now();var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
   if(!quiet)toast("Pulling latest orders from Metabase…");
-  return load(true).catch(function(e){toast("Refresh failed: "+(e&&e.message||e));}).then(function(){return new Promise(function(r){setTimeout(r,Math.max(0,1200-(Date.now()-t0)));});}).then(function(){refUI(false);refDone();autoArm();var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
+  return load(true).catch(function(e){toast("Refresh failed: "+(e&&e.message||e));}).then(function(){return new Promise(function(r){setTimeout(r,Math.max(0,1200-(Date.now()-t0)));});}).then(function(){refUI(false);var om=document.getElementById("obModal");if(_ob&&om&&om.style.display==="flex")renderOrderBox();refDone();autoArm();var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
     if(!quiet||n)toast(n?n+" new order"+(n>1?"s":"")+" from Metabase":"Up to date · "+(D.orders||[]).length+" orders");});}
 /* auto refresh: Off / 15 min / 30 min, remembered in this browser */
 var AUTO_MIN=0;try{AUTO_MIN=Number(localStorage.getItem("sqAuto")||0)||0;}catch(e){}
@@ -1167,10 +1191,10 @@ function pfFile(inp,kind){var f=inp.files&&inp.files[0];inp.value="";if(!f||!_pf
 function savePf(){if(!_pf)return;var n=_pf.n,data={color:_pf.color,avatar:_pf.avatar,banner:_pf.banner};busy("Saving…");
   rpc("setProfile",[n,data]).then(function(r){if(r&&r.error)throw new Error(r.error);PROFILES[n]=data;closePf();render();toast("Saved "+n);}).catch(fail);}
 function render(){
-  var tot=D.orders.length,ua=D.orders.filter(function(o){return !D.assignments[o.order_number];}).length;
+  var live=D.orders.filter(function(o){return !o.stale;}),tot=live.length,ua=live.filter(function(o){return !D.assignments[o.order_number];}).length;
   document.getElementById("subtitle").textContent=tot+" orders · "+ua+" unassigned · "+Object.keys(D.assignments).length+" assigned · IPD-gated";
   var h="<div class=nav><div class=ntabs>";
-  [["orders","ORDERS"],["overview","OVERVIEW"],["scanners","SCANNERS"],["assign","ASSIGN"],["team","TEAM"]].forEach(function(t){h+="<button class=\"nt"+(S.tab===t[0]?" a":"")+"\" onclick=\"st('"+t[0]+"')\">"+t[1]+"</button>";});
+  [["orders","ORDERS"],["overview","OVERVIEW"],["scanners","SCANNERS"],["history","HISTORY"],["team","TEAM"]].forEach(function(t){h+="<button class=\"nt"+(S.tab===t[0]?" a":"")+"\" onclick=\"st('"+t[0]+"')\">"+t[1]+"</button>";});
   h+="</div><div class=acts>"+autoHTML()+"<button id=refBtn class=\"ab refbtn"+(_refreshing?" refing":"")+"\" onclick=\"refreshNow()\""+(_refreshing?" disabled":"")+"><span class=refi>⟳</span> "+(_refreshing?"REFRESHING…":"REFRESH")+"</button>";
   if(S.tab==="orders")h+="<button class=\"ab g\" onclick=copyOrders()>⧉ COPY ALL</button>";
 
@@ -1186,7 +1210,7 @@ function render(){
         return"<button class=\"vp"+(ct===x[0]?" on":"")+"\" onclick=\"OF.ctype='"+x[0]+"';render()\" title='"+(x[2]||"")+"'>"+x[1]+"<span class=c>"+cnt[x[0]]+"</span>"+"</button>";}).join("")+"</div>";}
     h+="</div>";
   }
-  if(S.tab==="overview")h+=rOv();else if(S.tab==="scanners")h+=rSc();else if(S.tab==="assign")h+=rA();else if(S.tab==="team")h+=rT();else h+=rO();
+  if(S.tab==="overview")h+=rOv();else if(S.tab==="scanners")h+=rSc();else if(S.tab==="history")h+=rH();else if(S.tab==="assign")h+=rA();else if(S.tab==="team")h+=rT();else h+=rO();
   document.getElementById("mc").innerHTML=h;
   if(S.tab==="scanners"&&S.pkQ)pkFilter(S.pkQ);
   var sm=document.getElementById("shModal");if(sm.style.display==="flex"){var bx=sm.querySelector(".mbox"),st=bx.scrollTop;bx.innerHTML=sheetHTML()||"";bx.scrollTop=st;if(!S.view)closeSheet();}
@@ -1264,7 +1288,7 @@ function sheetHTML(){
     list.forEach(function(o){var on=o.order_number,dn=!!D.done[on],pri=prio(on),split=o.raw>0&&o.graded>0;
       var rc=(pri==="p1"?" r-p1":pri==="p2"?" r-p2":pri==="p3"?" r-p3":"")+(split?" r-split":"");
       h+="<tr class='rowo "+(dn?"done":"")+rc+"' onclick=\"rowOpen(event,'"+jq(on)+"')\"><td class='c keep'><input type=checkbox class=rcb style='accent-color:"+c+"' "+(dn?"checked":"")+" onchange=\"toggleDone('"+jq(on)+"',this.checked)\"></td>";
-      h+="<td class=ord>"+ordBoxLink(on)+(o.stale?"<span class=stale>left query</span>":"")+"</td>"+(isEOD?"<td class='c keep'><button class=claimb onclick=\"openClaim('"+jq(on)+"')\" title='Claim this order — it moves to your queue'>✋ Claim</button></td>":"")+"<td>"+esc(o.total_bins)+"</td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td><td>"+esc(o.full_name)+"</td><td>"+catChip(o.category)+"</td>";
+      h+="<td class=ord>"+ordBoxLink(on)+staleTag(o)+"</td>"+(isEOD?"<td class='c keep'><button class=claimb onclick=\"openClaim('"+jq(on)+"')\" title='Claim this order — it moves to your queue'>✋ Claim</button></td>":"")+"<td>"+esc(o.total_bins)+"</td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td><td>"+esc(o.full_name)+"</td><td>"+catChip(o.category)+"</td>";
       h+="<td class=c><b style='color:"+(IC[o.in_process_days]||"#6b7480")+"'>"+o.in_process_days+"</b></td><td>"+(pri?"<span class=prtag style='--c:"+PRI[pri].bg+"'>"+PRI[pri].label+"</span>":"")+"</td><td>"+progCell(o)+"</td><td class=keep><button class=mvb title='Unassign' style='border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1);color:#f38a8a' onclick=\"unOne('"+jq(on)+"')\">✕ Unassign</button></td></tr>";});
     h+="</tbody></table>";
   }
@@ -1282,6 +1306,75 @@ function toggleDone(on,v){
 }
 
 /* ----- ASSIGN ----- */
+/* ===== HISTORY: orders ticked Done, by day / week / month (Neon sq_done_log) ===== */
+var HS={p:"day",d:null,cache:{},loading:null};
+function laToday(){return new Date().toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"});}
+function dAdd(ds,n){var d=new Date(ds+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function hRange(){var d=HS.d||laToday(),dt=new Date(d+"T12:00:00Z");
+  if(HS.p==="day")return[d,d];
+  if(HS.p==="week"){var wd=(dt.getUTCDay()+6)%7,a=dAdd(d,-wd);return[a,dAdd(a,6)];}
+  var a2=d.slice(0,8)+"01",n=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7),0)).getUTCDate();return[a2,d.slice(0,8)+String(n).padStart(2,"0")];}
+function hLabel(r){var f=function(ds,o){return new Date(ds+"T12:00:00Z").toLocaleDateString("en-US",Object.assign({timeZone:"UTC"},o));};
+  if(HS.p==="day")return f(r[0],{weekday:"long",month:"short",day:"numeric",year:"numeric"});
+  if(HS.p==="week")return f(r[0],{month:"short",day:"numeric"})+" – "+f(r[1],{month:"short",day:"numeric",year:"numeric"});
+  return f(r[0],{month:"long",year:"numeric"});}
+function hSet(p){HS.p=p;render();}
+function hMove(n){var d=HS.d||laToday();HS.d=HS.p==="day"?dAdd(d,n):HS.p==="week"?dAdd(d,7*n):(function(){var y=+d.slice(0,4),m=+d.slice(5,7)-1+n;var dt=new Date(Date.UTC(y,m,1));return dt.toISOString().slice(0,10);})();render();}
+function hToday(){HS.d=null;render();}
+function hLoad(r,force){var k=r.join("|");if(HS.cache[k]&&!force)return;if(HS.loading===k)return;HS.loading=k;
+  rpc("getHistory",[r[0],r[1]]).then(function(x){HS.loading=null;if(x&&x.error)throw new Error(x.error);HS.cache[k]=(x&&x.rows)||[];if(S.tab==="history")render();}).catch(function(e){HS.loading=null;HS.cache[k]=[];toast("History: "+(e.message||e));if(S.tab==="history")render();});}
+function mockHistory(a,b){var out=[],d=a,names=SCANNERS_DEMO(),kinds=["slabpack_grade_and_vault","grade_and_vault_promo","grade_and_vault","raw_vault"],seq=0;
+  while(d<=b){var dt=new Date(d+"T12:00:00Z"),wd=dt.getUTCDay();if(d<=laToday()&&wd!==0&&wd!==6){var r=rnd(Number(d.replace(/-/g,"")));
+    names.forEach(function(n){if(r()<.25)return;var promo=r()<.3,no=promo?12+Math.floor(r()*12):6+Math.floor(r()*9),bn=promo?3:8+Math.floor(r()*7),bin0=1000+Math.floor(r()*8000);
+      for(var i=0;i<no;i++){var tot=promo?15+Math.floor(r()*25):40+Math.floor(r()*90),raw=promo?Math.round(tot*.94):(r()<.5?0:Math.floor(tot*r()*.15));
+        out.push({order_number:String(800000+(seq++)),day:d,scanner:n,raw:raw,graded:tot-raw,bins:"B"+(bin0+(i%bn)),order_kind:promo?kinds[1]:kinds[r()<.85?0:2],done:d<laToday()?r()<.97:r()<.85});}});}
+    d=dAdd(d,1);}return out;}
+function rnd(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function SCANNERS_DEMO(){return (D&&D.scanners||[]).filter(function(n){return n!=="EOD";});}
+function rH(){
+  var r=hRange(),k=r.join("|"),rows=HS.cache[k];hLoad(r);
+  var h="<div class=panel style='padding:14px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap'><span class=slbl>PERIOD</span>"+
+    ["day","week","month"].map(function(p){return "<button class='vp"+(HS.p===p?" on":"")+"' style='--c:var(--green)' onclick=\"hSet('"+p+"')\">"+({day:"Day",week:"Week",month:"Month"})[p]+"</button>";}).join("")+
+    "<span style='flex:1'></span><button class=mini onclick=hMove(-1) title='Earlier'>‹</button><b class=h-lbl>"+esc(hLabel(r))+"</b><button class=mini onclick=hMove(1) title='Later'"+(r[1]>=laToday()?" disabled":"")+">›</button>"+
+    (HS.d?"<button class=mini onclick=hToday()>Today</button>":"")+"<button class=mini onclick=\"hLoad(hRange(),true)\">⟳</button></div>";
+  if(!rows)return h+"<div class=em style='padding:40px'>Loading history…</div>";
+  /* One entry per order for the period: its last scanner, done if ticked on any day. */
+  var ord={},days={};
+  rows.forEach(function(x){var o=ord[x.order_number];if(!o||x.day>=o.day)ord[x.order_number]=Object.assign({},x,{done:x.done||(o&&o.done)});else if(x.done)o.done=true;
+    var dd=days[x.day]=days[x.day]||{c:0};if(x.done)dd.c+=x.raw+x.graded;});
+  var by={},G={o:0,r:0,g:0,d:0,b:{}};
+  Object.keys(ord).forEach(function(on){var x=ord[on],s2=by[x.scanner]=by[x.scanner]||{o:0,r:0,g:0,d:0,b:{},k:{}};
+    s2.o++;s2.r+=x.raw;s2.g+=x.graded;if(x.done)s2.d+=x.raw+x.graded;if(x.order_kind)s2.k[x.order_kind]=(s2.k[x.order_kind]||0)+1;
+    (x.bins||"").split(/[;,]/).forEach(function(b){b=b.replace(/[^0-9A-Za-z]/g,"");if(b){s2.b[b]=1;G.b[b]=1;}});
+    G.o++;G.r+=x.raw;G.g+=x.graded;if(x.done)G.d+=x.raw+x.graded;});
+  var names=Object.keys(by).sort(function(a,b){return (by[b].r+by[b].g)-(by[a].r+by[a].g);}),gT=G.r+G.g,gP=gT?Math.round(G.d/gT*100):0;
+  var nd=Object.keys(days).length,undone=Object.keys(ord).filter(function(on){return !ord[on].done;}).length;
+  h+="<div class=kpis>";
+  function kp(l,n,s3,c,w){h+="<div class=kpi><div class=l>"+l+"</div><div class=n"+(c?" style='color:"+c+"'":"")+">"+n+"</div><div class=s>"+s3+"</div>"+(c?"<div class=bar style='width:"+(w==null?100:w)+"%;background:"+c+"'></div>":"")+"</div>";}
+  kp("SCANNERS",names.length+"<span style='font-size:25px;color:var(--white)'> / "+people().length+"</span>","with work"+(HS.p==="day"?"":" · "+nd+" working day"+(nd===1?"":"s")));
+  kp("ORDERS",G.o,undone+" not ticked Done");
+  kp("RAW",G.r,"cards assigned","#3b82f6");
+  kp("GRADED",G.g,"cards assigned","#a78bfa");
+  kp("TOTAL CARDS",gT,(gT-G.d)+" cards not done");
+  kp("DONE",gP+"%",G.d+" of "+gT+" cards scanned","var(--green)",gP);
+  h+="</div>";
+  if(!rows.length)return h+"<div class=em style='padding:40px'>Nothing was on anyone's list in this period.</div>";
+  if(HS.p!=="day"){var bars=[],d=r[0];while(d<=r[1]){var dt=new Date(d+"T12:00:00Z");bars.push({l:HS.p==="week"?dt.toLocaleDateString("en-US",{weekday:"short",timeZone:"UTC"}):String(dt.getUTCDate()),v:(days[d]||{}).c||0,d:d});d=dAdd(d,1);}
+    var mx=Math.max.apply(null,bars.map(function(b){return b.v;}).concat([1]));
+    h+="<div class=panel style='padding:18px 18px 10px'><div class=slbl style='margin-bottom:12px'>CARDS SCANNED PER DAY</div><div class=hbars>"+bars.map(function(b){
+      return "<div class=hb title='"+esc(b.l)+": "+b.v+" cards' onclick=\"HS.p='day';HS.d='"+b.d+"';render()\" style='cursor:pointer'><div class=hbv>"+(b.v||"")+"</div><div class=hbt><div class=hbf style='height:"+Math.round(b.v/mx*100)+"%;background:var(--green)'></div></div><div class=hbl>"+esc(b.l)+"</div></div>";}).join("")+"</div></div>";}
+  h+="<div class=cline><div class=cnt><b>"+names.length+"</b> scanner"+(names.length===1?"":"s")+" worked</div><div class=fetched>"+esc(hLabel(r))+"</div></div>";
+  h+="<div class='tw tw-page'><table class=ot><thead><tr><th>Scanner</th><th class=r>Orders</th><th class='r h-raw'>Raw</th><th class='r h-gr'>Graded</th><th class=r>Cards Scanned</th><th class='r h-tot'>Total Cards</th><th class=r>Bins</th><th>Top Kind</th><th>% Done</th></tr></thead><tbody>";
+  names.forEach(function(n){var x=by[n],tc=x.r+x.g,pct=tc?Math.round(x.d/tc*100):0,c=scColor(n),top="",tn=0;
+    Object.keys(x.k).forEach(function(kk){if(x.k[kk]>tn){tn=x.k[kk];top=kk;}});
+    h+="<tr class=ovr onclick=\"openSheet('"+jq(n)+"')\" title='Open "+esc(n)+"&#39;s page'><td><a class=lnk style='color:"+c+"' href='#' onclick=\"event.stopPropagation();openSheet('"+jq(n)+"');return false\"><span class=dot style='background:"+c+"'></span>"+esc(n)+"</a></td>";
+    h+="<td class=r>"+x.o+"</td><td class='r"+(x.r>0?" c-raw":"")+"'>"+x.r+"</td><td class='r"+(x.g>0?" c-gr":"")+"'>"+x.g+"</td><td class=r style='color:#22c55e;font-weight:700'>"+x.d+"</td><td class='r c-tot'>"+tc+"</td><td class=r>"+Object.keys(x.b).length+"</td>";
+    h+="<td>"+(top?"<span class=kind>"+esc(top)+"</span>":"—")+"</td>";
+    h+="<td><span class=pb><i style='width:"+pct+"%;background:#22c55e'></i></span><b style='color:#22c55e'>"+pct+"%</b></td></tr>";});
+  h+="</tbody><tfoot><tr><td>TOTAL</td><td class=r>"+G.o+"</td><td class=r>"+G.r+"</td><td class=r>"+G.g+"</td><td class=r style='color:#22c55e'>"+G.d+"</td><td class=r>"+gT+"</td><td class=r>"+Object.keys(G.b).length+"</td><td></td><td><span class=pb><i style='width:"+gP+"%;background:var(--green)'></i></span>"+gP+"%</td></tr></tfoot></table></div>";
+  h+="<div class=legend><span>Every order that was on a scanner's list in this period, added up once. Cards scanned are the orders ticked Done.</span></div>";
+  return h;
+}
 function rA(){
   var is=ipdSm(),ik=Object.keys(is).sort(function(a,b){return b-a;}),sc=scSm(),fo=fOrders(),pv=pvw(),po=pOrders();
   var as=po.filter(function(o){return !!D.assignments[o.order_number];}),ua=po.length-as.length;
@@ -1404,6 +1497,7 @@ function oFilt(){
   initOF();var ck=Object.keys(OF.cats),cs=null;if(ck.length){cs={};ck.forEach(function(k){cs[k.toLowerCase()]=true;});}
   var ps=Object.keys(OF.pris).length?OF.pris:null;
   return pOrders().filter(function(o){
+    if(o.stale)return false; /* left the Metabase query: off the ORDERS list, still on the scanner's page */
     if(OF.orderQ&&o.order_number.indexOf(OF.orderQ.trim())===-1)return false;
     if(OF.binQ&&(o.total_bins||"").toLowerCase().indexOf(OF.binQ.toLowerCase().trim())===-1)return false;
     if(cs&&!cs[(o.category||"").toLowerCase()])return false;
@@ -1443,7 +1537,7 @@ function shortDate(d){if(!d)return"—";var x=new Date(d+" UTC");if(isNaN(x))ret
 function shortName(n){var p=String(n).trim().split(/\s+/);return p.length>1?p[0]+" "+p[p.length-1].charAt(0)+".":n;}
 function rowCells(o,scn,pri){
   var c=IC[o.in_process_days]||"#6b7480";
-  var h="<td class=ord>"+ordLink(o.order_number)+(o.stale?"<span class=stale>left query</span>":"")+"</td><td>"+priCell(o.order_number,pri,scn)+"</td>";
+  var h="<td class=ord>"+ordLink(o.order_number)+staleTag(o)+"</td><td>"+priCell(o.order_number,pri,scn)+"</td>";
   h+="<td><span class='stp "+stCls(o.status)+"'>"+esc(o.status||"—")+"</span></td><td>"+progCell(o)+"</td><td>"+esc(o.full_name)+"</td><td>"+esc(o.order_kind)+"</td><td>"+esc(o.due_date)+"</td>";
   h+="<td>"+esc(o.total_bins)+"</td><td>"+catChip(o.category)+"</td>";
   h+="<td class=r><span class=ipdb style='--c:"+c+"'>"+o.in_process_days+"</span></td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td>";

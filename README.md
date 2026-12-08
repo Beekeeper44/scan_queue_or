@@ -37,6 +37,12 @@ Matched by name, ignoring case and spaces:
 - On a scanner's page, **✎ Edit** next to the name: upload a photo (shown in the circle), pick a banner color (colors other people already use are striped with their initials and can't be picked), or upload a banner photo.
 - Saved in Neon table `sq_profiles` (created automatically), so everyone sees it. Photos are shrunk before saving (photo 240px, banner 1600×280). A new banner color is used everywhere that scanner's color shows.
 
+## Orders that left the query
+- When an assigned order's status moves on (e.g. pending_slabbing), it drops out of question 2636. The app shows where it is now if you add a second Metabase question:
+  1. New SQL question from `order_status_lookup.sql`, with a **Text** variable `order_numbers` (not required).
+  2. Add its id in Vercel as `STATUS_LOOKUP_QUESTION_ID` and redeploy.
+- Then each left-query order shows **✓ All scanned · Pending Grading** when every card is scanned, otherwise its live status (Pending Slabbing, Pending Customer Support…) with x/y scanned, and its pop-up shows each box's status. Without the variable it just says "left query".
+
 ## Order pop-up (scanner page → click an order #)
 - Left: each bin and its boxes. Grey = not scanned, green = scanned, scanner's color + OPEN = the box open in admin.
 - Right: the camera starts on its own and reads box QR codes and barcodes.
@@ -49,3 +55,9 @@ Matched by name, ignoring case and spaces:
 ## Tabs
 ORDERS · OVERVIEW · SCANNERS (each scanner's page, shareable with `?scanner=Name`) · ASSIGN · TEAM.
 **CLEAR ALL ASSIGNMENTS** (top right) resets everything for a new day.
+
+## History
+The HISTORY tab (replaces ASSIGN) shows the same stats as OVERVIEW for a Day, Week or Month, added up:
+scanners, orders, raw, graded, cards scanned, total cards, bins, top kind and % done, per scanner with a TOTAL row.
+Every order on someone's list is logged per day (Los Angeles time) in Neon `sq_work_log`; ticking Done marks it.
+An order on a list for several days counts once in a week or month. The log is kept after Clear all assignments.
