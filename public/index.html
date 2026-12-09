@@ -770,6 +770,7 @@ body.light .pf-l,body.light .pf-note{color:#0f172a}
 .hshare{display:inline-block;vertical-align:middle;width:160px;height:8px;border-radius:99px;background:color-mix(in srgb,var(--white) 8%,transparent);overflow:hidden}.hshare div{height:100%;border-radius:99px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle}
 body.light .h-lbl,body.light .hbv,body.light .hbl{color:#0f172a}
+.sh-hl{font-size:13px;font-weight:700;letter-spacing:.12em;margin-top:4px;opacity:.95}
 </style>
 </head>
 <body>
@@ -881,6 +882,8 @@ function mockCall(fn,args){
     case"unassignScanner":Object.keys(M.assignments).forEach(function(k){if(M.assignments[k]===args[0]){delete M.assignments[k];delete M.done[k];}});return{success:true};
     case"setPriority":if(args[1])M.priorities[args[0]]=args[1];else delete M.priorities[args[0]];return{success:true};
     case"getHistory":return{rows:mockHistory(args[0],args[1])};
+    case"backfillDay":return{success:true,added:0,snapshots:0,boxes:0,orders:0};
+    case"getHistoryOrders":return{rows:mockHistory(args[1],args[2]).filter(function(x){return x.scanner===args[0];}).map(mockSnap)};
     case"setDone":if(args[1])M.done[args[0]]=true;else delete M.done[args[0]];return{success:true};
     case"removeAllAssignments":M.assignments={};M.priorities={};M.done={};return{success:true};
   }
@@ -952,10 +955,10 @@ function resetScans(){if(_ob)delete _obScan[_ob];_obCur=null;_lastHit={id:null,t
 function obGroups(o){var groups=parseBoxes(o.boxes_by_bin),have={};groups.forEach(function(g){have[g.bin]=true;});binsOf(o).forEach(function(b){if(!have[b])groups.push({bin:b,boxes:[]});});return groups;}
 function renderOrderBox(msg){
   var o=orderBy(_ob);if(!o)return;var groups=obGroups(o),done=_obScan[_ob]||{};
-  var nBox=groups.reduce(function(a,g){return a+g.boxes.length;},0),nDone=0,scn=D.assignments[_ob]||"";
+  var nBox=groups.reduce(function(a,g){return a+g.boxes.length;},0),nDone=0,scn=(S.hv&&o.hist&&o.scanner)||D.assignments[_ob]||o.scanner||"";
   groups.forEach(function(g){g.boxes.forEach(function(x){if(done[x.id])nDone++;});});
   var hc=scn?scColor(scn):"";
-  var h="<div class='ob-head"+(scn?" col":"")+(scn&&isLight(hc)?" lt":"")+"'"+(scn?" style='background:"+hc+"'":"")+"><div><div class=ob-k>ORDER</div><div class=ob-n>"+esc(_ob)+"</div><div class=ob-s>"+esc(o.full_name||"")+" · "+(o.raw+o.graded)+" cards"+(scn?" · "+esc(scn):"")+"</div>"+(o.stale?"<div class=ob-lq>"+(o.live_status?"Left Pending Scan · now ":"")+staleTag(o)+"</div>":"")+"</div>"+
+  var h="<div class='ob-head"+(scn?" col":"")+(scn&&isLight(hc)?" lt":"")+"'"+(scn?" style='background:"+hc+"'":"")+"><div><div class=ob-k>ORDER</div><div class=ob-n>"+esc(_ob)+"</div><div class=ob-s>"+esc(o.full_name||"")+" · "+(o.raw+o.graded)+" cards"+(scn?" · "+esc(scn):"")+"</div>"+(o.hist?"<div class=ob-lq><i class='bxs lq' style='--c:#a78bfa'>History · "+esc(hDay(o.day))+(o.done?" · ✓ Done "+esc(hTime(o.done_at)):" · not ticked Done")+"</i></div>":o.stale?"<div class=ob-lq>"+(o.live_status?"Left Pending Scan · now ":"")+staleTag(o)+"</div>":"")+"</div>"+
     "<div class=ob-acts><button class='mini ob-pill refbtn"+(_refreshing?" refing":"")+"' onclick=refreshNow()"+(_refreshing?" disabled":"")+" title='Pull the latest orders and box statuses from Metabase'><span class=refi>⟳</span> "+(_refreshing?"Refreshing…":"Refresh")+"</button><button class='mini ob-pill' onclick=resetScans()>↺ Reset scans</button><button class='mini ob-pill' onclick=\"copyOrd('"+jq(_ob)+"')\">⧉ Copy order #</button><a class='mini ob-pill' href='"+SCAN_URL+"' target=_blank rel=noopener onclick=\"copyOrd('"+jq(_ob)+"')\">Admin scan ↗</a><button class='mini ob-pill' onclick=closeOrderBox()>✕ Close</button></div></div>";
   h+="<div class=ob-body><div class=ob-left><div class=ob-sec><span>BINS · "+groups.length+"</span><span>BOXES · "+nBox+"</span><span id=obCount>SCANNED · "+nDone+" / "+nBox+"</span><div class=ob-prog><i id=obProg style='width:"+(nBox?Math.round(nDone/nBox*100):0)+"%'></i></div></div>";
   if(!groups.length)h+="<div class=em>No bins listed for this order.</div>";
@@ -1072,7 +1075,7 @@ function fail(e){err(e&&e.message?e.message:String(e));load(true);}
 function busy(m){document.getElementById("mc").innerHTML="<div class=ld>"+esc(m)+"</div>";}
 function closeM(id){document.getElementById(id).style.display="none";}
 function binsOf(o){var r=[];(o.total_bins||"").split(";").forEach(function(b){var bt=b.replace(/[^0-9A-Za-z]/g,"");if(bt)r.push(bt);});return r;}
-function orderBy(on){for(var i=0;i<D.orders.length;i++)if(D.orders[i].order_number===on)return D.orders[i];return null;}
+function orderBy(on){if(S.hv&&HS.om[on])return HS.om[on];for(var i=0;i<D.orders.length;i++)if(D.orders[i].order_number===on)return D.orders[i];return HS.om[on]||null;}
 function stCls(s){s=(s||"").toLowerCase();if(s.indexOf("support")>-1)return"sup";if(s.indexOf("release")>-1)return"rel";if(s.indexOf("review")>-1)return"rev";if(s.indexOf("grad")>-1)return"gra";if(s.indexOf("scan")>-1)return"scn";return"";}
 function pctColor(p){return p>=90?"#ef4444":p>=50?"#f5a623":"#22c55e";}
 
@@ -1084,10 +1087,10 @@ var _refreshing=false;
 function refLabel(b,t){var up=b.id==="refBtn";return up?t.toUpperCase():t;}
 function refUI(on){_refreshing=on;document.querySelectorAll(".refbtn").forEach(function(b){b.classList.toggle("refing",on);b.classList.remove("refok");b.disabled=on;b.innerHTML="<span class=refi>⟳</span> "+refLabel(b,on?"Refreshing…":"Refresh");});}
 function refDone(){document.querySelectorAll(".refbtn").forEach(function(b){b.classList.add("refok");b.innerHTML=refLabel(b,"✓ Updated");});clearTimeout(refDone._t);refDone._t=setTimeout(function(){document.querySelectorAll(".refbtn").forEach(function(b){b.classList.remove("refok");if(!_refreshing)b.innerHTML="<span class=refi>⟳</span> "+refLabel(b,"Refresh");});},2000);}
-function refreshNow(quiet){if(_refreshing)return Promise.resolve();refUI(true);HS.cache={};var t0=Date.now();var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
+function refreshNow(quiet){if(_refreshing)return Promise.resolve();refUI(true);HS.cache={};HS.sc={};var t0=Date.now();var before={};(D&&D.orders||[]).forEach(function(o){before[o.order_number]=1;});
   if(!quiet)toast("Pulling latest orders from Metabase…");
   /* whole app: orders + assignments + Done checks, profiles, history */
-  return Promise.all([load(true),loadProfiles()]).catch(function(e){toast("Refresh failed: "+(e&&e.message||e));}).then(function(){render();if(S.tab==="history")hLoad(hRange(),true);return new Promise(function(r){setTimeout(r,Math.max(0,1200-(Date.now()-t0)));});}).then(function(){refUI(false);var om=document.getElementById("obModal");if(_ob&&om&&om.style.display==="flex")renderOrderBox();refDone();autoArm();var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
+  return Promise.all([load(true),loadProfiles()]).catch(function(e){toast("Refresh failed: "+(e&&e.message||e));}).then(function(){render();if(S.tab==="history")hLoad(hRange(),true);if(S.hv)hOpen(S.hv.n,true);return new Promise(function(r){setTimeout(r,Math.max(0,1200-(Date.now()-t0)));});}).then(function(){refUI(false);var om=document.getElementById("obModal");if(_ob&&om&&om.style.display==="flex")renderOrderBox();refDone();autoArm();var n=0;(D&&D.orders||[]).forEach(function(o){if(!before[o.order_number])n++;});
     if(!quiet||n)toast(n?n+" new order"+(n>1?"s":"")+" from Metabase":"Everything up to date · "+(D.orders||[]).length+" orders");});}
 /* auto refresh: Off / 15 min / 30 min, remembered in this browser */
 var AUTO_MIN=0;try{AUTO_MIN=Number(localStorage.getItem("sqAuto")||0)||0;}catch(e){}
@@ -1214,7 +1217,7 @@ function render(){
   if(S.tab==="overview")h+=rOv();else if(S.tab==="scanners")h+=rSc();else if(S.tab==="history")h+=rH();else if(S.tab==="assign")h+=rA();else if(S.tab==="team")h+=rT();else h+=rO();
   document.getElementById("mc").innerHTML=h;
   if(S.tab==="scanners"&&S.pkQ)pkFilter(S.pkQ);
-  var sm=document.getElementById("shModal");if(sm.style.display==="flex"){var bx=sm.querySelector(".mbox"),st=bx.scrollTop;bx.innerHTML=sheetHTML()||"";bx.scrollTop=st;if(!S.view)closeSheet();}
+  var sm=document.getElementById("shModal");if(sm.style.display==="flex"){var bx=sm.querySelector(".mbox"),st=bx.scrollTop;bx.innerHTML=sheetHTML()||"";bx.scrollTop=st;if(!S.view&&!S.hv)closeSheet();}
 }
 
 /* ----- OVERVIEW (replaces 📊 Overview sheet) ----- */
@@ -1258,7 +1261,7 @@ function pkFilter(v){S.pkQ=v;var q=v.trim().toLowerCase(),shown=0;
   var nn=document.getElementById("pkNone");if(nn)nn.style.display=shown?"none":"block";}
 function pkKey(e){if(e.key==="Enter"){var f=[].filter.call(document.querySelectorAll(".pkc"),function(b){return (b.parentNode.classList.contains("pk-eod")?b.parentNode:b).style.display!=="none";})[0];if(f)f.click();}else if(e.key==="Escape"){e.target.value="";pkFilter("");}}
 function openSheet(n){S.view=n;document.getElementById("shModal").style.display="flex";document.body.style.overflow="hidden";render();var b=document.querySelector("#shModal .mbox");if(b)b.scrollTop=0;}
-function closeSheet(){S.view="";document.getElementById("shModal").style.display="none";document.body.style.overflow="";try{if(Q.get("scanner"))history.replaceState(null,"",location.pathname);}catch(e){}render();}
+function closeSheet(){S.view="";S.hv=null;document.getElementById("shModal").style.display="none";document.body.style.overflow="";try{if(Q.get("scanner"))history.replaceState(null,"",location.pathname);}catch(e){}render();}
 function copyLink(){var u=location.origin+location.pathname+"?scanner="+encodeURIComponent(S.view);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast("Link copied for "+S.view);}).catch(function(){err("Copy blocked: "+u);});}
 function rSc(){
   var sd=scStats(),own=binOwners(),h="<div class=panel><div class=pk-h><span class=sec-t style='margin:0'>SCANNER</span><label class=pk-search><svg width=16 height=16 viewBox='0 0 24 24' fill=none stroke=currentColor stroke-width=2.2 stroke-linecap=round><circle cx=11 cy=11 r=7></circle><path d='M20 20l-3.5-3.5'></path></svg><input id=pkQ placeholder='Search name…' value=\""+esc(S.pkQ||"")+"\" oninput=pkFilter(this.value) onkeydown=pkKey(event) autocomplete=off></label><span class=pk-n>"+people().filter(function(n){return sd[n].orders;}).length+" of "+people().length+" with work</span></div><div class=pk>";
@@ -1272,6 +1275,7 @@ function rSc(){
   return h+"<div class=legend style='margin-top:0'>Click a scanner to open their list.</div>";
 }
 function sheetHTML(){
+  if(S.hv)return hSheetHTML();
   var sd=scStats(),own=binOwners(),h="";
   if(!S.view||!sd[S.view])return"";
   var n=S.view,d=sd[n],c=scColor(n),tc=d.raw+d.graded,pct=tc?Math.round(d.doneCards/tc*100):0;
@@ -1308,7 +1312,7 @@ function toggleDone(on,v){
 
 /* ----- ASSIGN ----- */
 /* ===== HISTORY: orders ticked Done, by day / week / month (Neon sq_done_log) ===== */
-var HS={p:"day",d:null,cache:{},loading:null};
+var HS={p:"day",d:null,cache:{},loading:null,sc:{},om:{}};
 function laToday(){return new Date().toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"});}
 function dAdd(ds,n){var d=new Date(ds+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function hRange(){var d=HS.d||laToday(),dt=new Date(d+"T12:00:00Z");
@@ -1322,14 +1326,22 @@ function hLabel(r){var f=function(ds,o){return new Date(ds+"T12:00:00Z").toLocal
 function hSet(p){HS.p=p;render();}
 function hMove(n){var d=HS.d||laToday();HS.d=HS.p==="day"?dAdd(d,n):HS.p==="week"?dAdd(d,7*n):(function(){var y=+d.slice(0,4),m=+d.slice(5,7)-1+n;var dt=new Date(Date.UTC(y,m,1));return dt.toISOString().slice(0,10);})();render();}
 function hToday(){HS.d=null;render();}
+function hFill(){var d=hRange()[0];toast("Filling "+hDay(d)+"…");
+  rpc("backfillDay",[d]).then(function(x){if(x&&x.error)throw new Error(x.error);HS.cache={};HS.sc={};render();
+    toast(hDay(d)+": "+(x.orders!=null?x.orders:"")+" orders · "+(x.added||0)+" added · "+(x.boxes||0)+" with boxes"+(x.warning?" · "+x.warning:""));}).catch(function(e){err("Fill failed: "+(e.message||e));});}
 function hLoad(r,force){var k=r.join("|");if(HS.cache[k]&&!force)return;if(HS.loading===k)return;HS.loading=k;
   rpc("getHistory",[r[0],r[1]]).then(function(x){HS.loading=null;if(x&&x.error)throw new Error(x.error);HS.cache[k]=(x&&x.rows)||[];if(S.tab==="history")render();}).catch(function(e){HS.loading=null;HS.cache[k]=[];toast("History: "+(e.message||e));if(S.tab==="history")render();});}
 function mockHistory(a,b){var out=[],d=a,names=SCANNERS_DEMO(),kinds=["slabpack_grade_and_vault","grade_and_vault_promo","grade_and_vault","raw_vault"],seq=0;
   while(d<=b){var dt=new Date(d+"T12:00:00Z"),wd=dt.getUTCDay();if(d<=laToday()&&wd!==0&&wd!==6){var r=rnd(Number(d.replace(/-/g,"")));
     names.forEach(function(n){if(r()<.25)return;var promo=r()<.3,no=promo?12+Math.floor(r()*12):6+Math.floor(r()*9),bn=promo?3:8+Math.floor(r()*7),bin0=1000+Math.floor(r()*8000);
       for(var i=0;i<no;i++){var tot=promo?15+Math.floor(r()*25):40+Math.floor(r()*90),raw=promo?Math.round(tot*.94):(r()<.5?0:Math.floor(tot*r()*.15));
-        out.push({order_number:String(800000+(seq++)),day:d,scanner:n,raw:raw,graded:tot-raw,bins:"B"+(bin0+(i%bn)),order_kind:promo?kinds[1]:kinds[r()<.85?0:2],done:d<laToday()?r()<.97:r()<.85});}});}
+        out.push({order_number:String(800000+(seq++)),day:d,scanner:n,raw:raw,graded:tot-raw,bins:String(bin0+(i%bn)),order_kind:promo?kinds[1]:kinds[r()<.85?0:2],done:d<laToday()?r()<.97:r()<.85});}});}
     d=dAdd(d,1);}return out;}
+function mockSnap(x){var r=rnd(Number(x.order_number)),st=["pending_grading","pending_grading","pending_slabbing","pending_scan"];var bx=[],k=1+Math.floor(r()*4),tot=x.raw+x.graded;
+  for(var q=0;q<k;q++){var c=Math.max(1,Math.round(tot/k));bx.push((1000+Math.floor(r()*8900))+" ("+c+", "+(x.done?c:Math.floor(c*r()))+" scanned, "+(x.done?"pending_grading":st[Math.floor(r()*4)])+")");}
+  var nm=["J. Alvarez","Card Vault LLC","M. Chen","Slab Pack Co","R. Patel","T. Nguyen"][Math.floor(r()*6)];
+  return Object.assign({},x,{done_at:x.done?x.day+"T"+String(15+Math.floor(r()*8)).padStart(2,"0")+":"+String(Math.floor(r()*60)).padStart(2,"0")+":00Z":null,
+    snapshot:{order_number:x.order_number,full_name:nm,category:["Sports","Pokemon","TCG"][Math.floor(r()*3)],total_bins:x.bins,raw:x.raw,graded:x.graded,order_kind:x.order_kind,boxes_by_bin:x.bins+": "+bx.join(", ")}});}
 function rnd(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function SCANNERS_DEMO(){return (D&&D.scanners||[]).filter(function(n){return n!=="EOD";});}
 function rH(){
@@ -1337,7 +1349,7 @@ function rH(){
   var h="<div class=panel style='padding:14px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap'><span class=slbl>PERIOD</span>"+
     ["day","week","month"].map(function(p){return "<button class='vp"+(HS.p===p?" on":"")+"' style='--c:var(--green)' onclick=\"hSet('"+p+"')\">"+({day:"Day",week:"Week",month:"Month"})[p]+"</button>";}).join("")+
     "<span style='flex:1'></span><button class=mini onclick=hMove(-1) title='Earlier'>‹</button><b class=h-lbl>"+esc(hLabel(r))+"</b><button class=mini onclick=hMove(1) title='Later'"+(r[1]>=laToday()?" disabled":"")+">›</button>"+
-    (HS.d?"<button class=mini onclick=hToday()>Today</button>":"")+"<button class=mini onclick=\"hLoad(hRange(),true)\">⟳</button></div>";
+    (HS.d?"<button class=mini onclick=hToday()>Today</button>":"")+(HS.p==="day"&&r[0]<laToday()?"<button class=mini onclick=hFill() title='Fill this day from saved assignments, with box details from Metabase. Keeps what is already saved.'>⤓ Fill this day</button>":"")+"<button class=mini onclick=\"hLoad(hRange(),true)\">⟳</button></div>";
   if(!rows)return h+"<div class=em style='padding:40px'>Loading history…</div>";
   /* One entry per order for the period: its last scanner, done if ticked on any day. */
   var ord={},days={};
@@ -1368,12 +1380,47 @@ function rH(){
   h+="<div class='tw tw-page'><table class=ot><thead><tr><th>Scanner</th><th class=r>Orders</th><th class='r h-raw'>Raw</th><th class='r h-gr'>Graded</th><th class=r>Cards Scanned</th><th class='r h-tot'>Total Cards</th><th class=r>Bins</th><th>Top Kind</th><th>% Done</th></tr></thead><tbody>";
   names.forEach(function(n){var x=by[n],tc=x.r+x.g,pct=tc?Math.round(x.d/tc*100):0,c=scColor(n),top="",tn=0;
     Object.keys(x.k).forEach(function(kk){if(x.k[kk]>tn){tn=x.k[kk];top=kk;}});
-    h+="<tr class=ovr onclick=\"openSheet('"+jq(n)+"')\" title='Open "+esc(n)+"&#39;s page'><td><a class=lnk style='color:"+c+"' href='#' onclick=\"event.stopPropagation();openSheet('"+jq(n)+"');return false\"><span class=dot style='background:"+c+"'></span>"+esc(n)+"</a></td>";
+    h+="<tr class=ovr onclick=\"hOpen('"+jq(n)+"')\" title='See "+esc(n)+"&#39;s orders and boxes for "+esc(hLabel(r))+"'><td><a class=lnk style='color:"+c+"' href='#' onclick=\"event.stopPropagation();hOpen('"+jq(n)+"');return false\"><span class=dot style='background:"+c+"'></span>"+esc(n)+"</a></td>";
     h+="<td class=r>"+x.o+"</td><td class='r"+(x.r>0?" c-raw":"")+"'>"+x.r+"</td><td class='r"+(x.g>0?" c-gr":"")+"'>"+x.g+"</td><td class=r style='color:#22c55e;font-weight:700'>"+x.d+"</td><td class='r c-tot'>"+tc+"</td><td class=r>"+Object.keys(x.b).length+"</td>";
     h+="<td>"+(top?"<span class=kind>"+esc(top)+"</span>":"—")+"</td>";
     h+="<td><span class=pb><i style='width:"+pct+"%;background:#22c55e'></i></span><b style='color:#22c55e'>"+pct+"%</b></td></tr>";});
   h+="</tbody><tfoot><tr><td>TOTAL</td><td class=r>"+G.o+"</td><td class=r>"+G.r+"</td><td class=r>"+G.g+"</td><td class=r style='color:#22c55e'>"+G.d+"</td><td class=r>"+gT+"</td><td class=r>"+Object.keys(G.b).length+"</td><td></td><td><span class=pb><i style='width:"+gP+"%;background:var(--green)'></i></span>"+gP+"%</td></tr></tfoot></table></div>";
   h+="<div class=legend><span>Every order that was on a scanner's list in this period, added up once. Cards scanned are the orders ticked Done.</span></div>";
+  return h;
+}
+/* History scanner page: the same page as SCANNERS, read from the saved log for the period */
+function hDay(d){return d?new Date(d+"T12:00:00Z").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"}):"";}
+function hTime(t){if(!t)return"";var d=new Date(t);return isNaN(d)?"":d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/Los_Angeles"});}
+function hOpen(n,force){var r=hRange(),k=n+"|"+r.join("|");S.hv={n:n,r:r,k:k};S.view="";
+  document.getElementById("shModal").style.display="flex";document.body.style.overflow="hidden";render();
+  if(HS.sc[k]&&!force)return;
+  rpc("getHistoryOrders",[n,r[0],r[1]]).then(function(x){if(x&&x.error)throw new Error(x.error);
+    var ord={};((x&&x.rows)||[]).forEach(function(y){var o=ord[y.order_number];if(!o||y.day>=o.day)ord[y.order_number]=Object.assign({},y,{done:y.done||(o&&o.done),done_at:y.done_at||(o&&o.done_at)});else if(y.done){o.done=true;o.done_at=o.done_at||y.done_at;}});
+    HS.sc[k]=Object.keys(ord).map(function(on){var y=ord[on],sn=y.snapshot||{};var o=Object.assign({},sn,{order_number:on,raw:y.raw,graded:y.graded,total_bins:sn.total_bins||y.bins,order_kind:sn.order_kind||y.order_kind,
+      scanner:y.scanner,day:y.day,done:!!y.done,done_at:y.done_at,hist:true,stale:false});HS.om[on]=o;return o;});
+    render();}).catch(function(e){HS.sc[k]=[];toast("History: "+(e.message||e));render();});}
+function hSheetHTML(){
+  var n=S.hv.n,list=HS.sc[S.hv.k],c=scColor(n),pf=PROFILES[n]||{},lbl=HS.p==="day"?hDay(S.hv.r[0]):hLabel(S.hv.r);
+  var bimg=pf.banner?";background-image:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.15) 60%,rgba(0,0,0,.45)),url("+pf.banner+");background-size:cover;background-position:center":"";
+  var T={o:0,r:0,g:0,d:0,dn:0},bins={};(list||[]).forEach(function(o){T.o++;T.r+=o.raw;T.g+=o.graded;if(o.done){T.d+=o.raw+o.graded;T.dn++;}binsOf(o).forEach(function(b){bins[b]=1;});});
+  var tc=T.r+T.g,pct=tc?Math.round(T.d/tc*100):0;
+  var h="<div class=sheet><div class='sh-head"+(isLight(c)&&!pf.banner?" lt":"")+(pf.banner?" has-ban":"")+"' style='background-color:"+c+bimg+"'><div class=sh-who>"+avatarHTML(n,"sh-av")+"<div><div class=sh-name>"+esc(n)+"</div><div class=sh-hl>HISTORY · "+esc(lbl)+"</div></div></div><div class=sh-stats>"+
+    "<div>ORDERS<b>"+T.o+"</b></div><div>RAW<b>"+T.r+"</b></div><div>GRADED<b>"+T.g+"</b></div><div>TOTAL<b>"+tc+"</b></div><div>SCANNED<b>"+T.d+"</b></div><div>DONE<b>"+pct+"%</b></div></div>"+
+    "<div class=sh-acts><button class='sh-x refbtn"+(_refreshing?" refing":"")+"' onclick=refreshNow()"+(_refreshing?" disabled":"")+"><span class=refi>⟳</span> "+(_refreshing?"Refreshing…":"Refresh")+"</button><button class=sh-x onclick=closeSheet() title='Close (Esc)'>✕ Close</button></div></div>"+
+    "<div class=sh-prog><i style='width:"+pct+"%'></i></div><div class=sh-body><div style='overflow:auto'>";
+  if(!list)h+="<div class=ld>Loading "+esc(n)+"'s history…</div>";
+  else if(!list.length)h+="<div class=ld>No orders saved for this period.</div>";
+  else{var multi=HS.p!=="day";
+    list.sort(function(a,b){return a.day===b.day?(a.done===b.done?0:a.done?1:-1):(a.day<b.day?-1:1);});
+    h+="<table class=ot><thead><tr><th class=c>Done</th>"+(multi?"<th>Day</th>":"")+"<th>Order</th><th>Bins</th><th class=r>Boxes</th><th class=r>Raw</th><th class=r>Graded</th><th class=r>Cards</th><th>Name</th><th>Category</th><th>Kind</th><th>Done at</th></tr></thead><tbody>";
+    list.forEach(function(o){var on=o.order_number,nb=parseBoxes(o.boxes_by_bin).reduce(function(a,g){return a+g.boxes.length;},0);
+      h+="<tr class='rowo "+(o.done?"done":"")+"' onclick=\"openOrderBox('"+jq(on)+"')\"><td class=c><b style='color:"+(o.done?"#22c55e":"var(--white)")+"'>"+(o.done?"✓":"—")+"</b></td>"+(multi?"<td>"+esc(hDay(o.day))+"</td>":"")+
+        "<td class=ord>"+ordBoxLink(on)+"</td><td>"+esc(o.total_bins||"")+"</td><td class=r>"+(nb||"—")+"</td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td><td class=r><b>"+(o.raw+o.graded)+"</b></td>"+
+        "<td>"+esc(o.full_name||"")+"</td><td>"+catChip(o.category)+"</td><td>"+(o.order_kind?"<span class=kind>"+esc(o.order_kind)+"</span>":"—")+"</td><td>"+(o.done?esc(hTime(o.done_at)):"—")+"</td></tr>";});
+    h+="</tbody><tfoot><tr><td>TOTAL</td>"+(multi?"<td></td>":"")+"<td>"+T.o+" orders</td><td>"+Object.keys(bins).length+" bins</td><td></td><td class=r>"+T.r+"</td><td class=r>"+T.g+"</td><td class=r>"+tc+"</td><td colspan=3 style='color:#22c55e'>"+T.dn+" of "+T.o+" done · "+T.d+" cards scanned</td><td></td></tr></tfoot></table>";}
+  h+="</div><div class=binsbox><div class=sec-t>BINS · "+Object.keys(bins).length+"</div>";
+  Object.keys(bins).sort().forEach(function(b){h+="<div class=binrow><span style='color:#86b4f7'>#"+esc(b)+"</span></div>";});
+  h+="<div class=legend style='margin-top:14px'>Click an order to see its bins and boxes as saved that day.</div></div></div></div>";
   return h;
 }
 function rA(){

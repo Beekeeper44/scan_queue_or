@@ -61,3 +61,9 @@ The HISTORY tab (replaces ASSIGN) shows the same stats as OVERVIEW for a Day, We
 scanners, orders, raw, graded, cards scanned, total cards, bins, top kind and % done, per scanner with a TOTAL row.
 Every order on someone's list is logged per day (Los Angeles time) in Neon `sq_work_log`. Ticking Done stamps `done_at`, so an order counts as scanned on the day it was ticked.
 An order on a list for several days counts once in a week or month. The log is kept after Clear all assignments.
+
+### Filling a past day
+On HISTORY → Day, a past day shows **⤓ Fill this day**. It adds that day's orders from the saved assignments
+(using their `assigned_at` / `done_at` time stamps), then pulls each order's boxes and box statuses from the
+status lookup question (`STATUS_LOOKUP_QUESTION_ID`). Rows already saved for the day are kept. Box statuses are
+today's, not the ones from that day.

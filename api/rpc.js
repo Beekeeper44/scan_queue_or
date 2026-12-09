@@ -44,6 +44,8 @@ async function getWorkflowData() {
       });
     } catch (e) { console.error('status lookup failed', e.message); }
   }
+  // History: keep today's copy of each assigned order (boxes, statuses) up to date.
+  try { await db.snapToday(orders.filter(o => assignments[o.order_number])); } catch (e) { console.error('history snapshot failed', e.message); }
   const kinds = {};
   orders.forEach(o => { if (o.order_kind) kinds[o.order_kind] = true; });
   const allKinds = Object.keys(kinds).sort();
@@ -85,6 +87,24 @@ const FNS = {
     const re = /^\d{4}-\d{2}-\d{2}$/;
     if (!re.test(from) || !re.test(to)) throw new Error('Bad dates');
     return { rows: await db.getHistory(from, to) };
+  },
+  getHistoryOrders: async (scanner, from, to) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from || '') || !/^\d{4}-\d{2}-\d{2}$/.test(to || '')) throw new Error('Bad date');
+    if (typeof scanner !== 'string' || !scanner) throw new Error('Bad scanner');
+    return { rows: await db.getHistoryOrders(scanner, from, to) };
+  },
+  // One-time fill of a past day (e.g. Dec 7, before box details were saved).
+  backfillDay: async (day) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) throw new Error('Bad date');
+    const r = await db.backfillDay(day);
+    let boxes = 0;
+    try {
+      for (let i = 0; i < r.orders.length; i += 200) {
+        const live = await mb.fetchLookup(r.orders.slice(i, i + 200));
+        boxes += await db.setDayBoxes(day, live);
+      }
+    } catch (e) { return { success: true, added: r.added, snapshots: r.snapshots, boxes, warning: 'Box lookup failed: ' + e.message }; }
+    return { success: true, added: r.added, snapshots: r.snapshots, boxes, orders: r.orders.length };
   },
   getProfiles: async () => {
     const out = {};
