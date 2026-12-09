@@ -883,6 +883,7 @@ function mockCall(fn,args){
     case"setPriority":if(args[1])M.priorities[args[0]]=args[1];else delete M.priorities[args[0]];return{success:true};
     case"getHistory":return{rows:mockHistory(args[0],args[1])};
     case"backfillDay":return{success:true,added:0,snapshots:0,boxes:0,orders:0};
+    case"saveDayBoxes":return{success:true,boxes:0,missing:0};
     case"getHistoryOrders":return{rows:mockHistory(args[1],args[2]).filter(function(x){return x.scanner===args[0];}).map(mockSnap)};
     case"setDone":if(args[1])M.done[args[0]]=true;else delete M.done[args[0]];return{success:true};
     case"removeAllAssignments":M.assignments={};M.priorities={};M.done={};return{success:true};
@@ -958,7 +959,7 @@ function renderOrderBox(msg){
   var nBox=groups.reduce(function(a,g){return a+g.boxes.length;},0),nDone=0,scn=(S.hv&&o.hist&&o.scanner)||D.assignments[_ob]||o.scanner||"";
   groups.forEach(function(g){g.boxes.forEach(function(x){if(done[x.id])nDone++;});});
   var hc=scn?scColor(scn):"";
-  var h="<div class='ob-head"+(scn?" col":"")+(scn&&isLight(hc)?" lt":"")+"'"+(scn?" style='background:"+hc+"'":"")+"><div><div class=ob-k>ORDER</div><div class=ob-n>"+esc(_ob)+"</div><div class=ob-s>"+esc(o.full_name||"")+" · "+(o.raw+o.graded)+" cards"+(scn?" · "+esc(scn):"")+"</div>"+(o.hist?"<div class=ob-lq><i class='bxs lq' style='--c:#a78bfa'>History · "+esc(hDay(o.day))+(o.done?" · ✓ Done "+esc(hTime(o.done_at)):" · not ticked Done")+"</i></div>":o.stale?"<div class=ob-lq>"+(o.live_status?"Left Pending Scan · now ":"")+staleTag(o)+"</div>":"")+"</div>"+
+  var h="<div class='ob-head"+(scn?" col":"")+(scn&&isLight(hc)?" lt":"")+"'"+(scn?" style='background:"+hc+"'":"")+"><div><div class=ob-k>ORDER</div><div class=ob-n>"+esc(_ob)+"</div><div class=ob-s>"+esc(o.full_name||"")+" · "+(o.raw+o.graded)+" cards"+(scn?" · "+esc(scn):"")+"</div>"+(o.hist?"<div class=ob-lq><i class='bxs lq' style='--c:#a78bfa'>History · "+esc(hDay(o.day))+(o.done?" · ✓ Done "+esc(hTime(o.done_at)):" · not ticked Done")+(o.boxes_saved_at?" · boxes saved "+esc(hDay(new Date(o.boxes_saved_at).toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"})))+" "+esc(hTime(o.boxes_saved_at)):"")+"</i></div>":o.stale?"<div class=ob-lq>"+(o.live_status?"Left Pending Scan · now ":"")+staleTag(o)+"</div>":"")+"</div>"+
     "<div class=ob-acts><button class='mini ob-pill refbtn"+(_refreshing?" refing":"")+"' onclick=refreshNow()"+(_refreshing?" disabled":"")+" title='Pull the latest orders and box statuses from Metabase'><span class=refi>⟳</span> "+(_refreshing?"Refreshing…":"Refresh")+"</button><button class='mini ob-pill' onclick=resetScans()>↺ Reset scans</button><button class='mini ob-pill' onclick=\"copyOrd('"+jq(_ob)+"')\">⧉ Copy order #</button><a class='mini ob-pill' href='"+SCAN_URL+"' target=_blank rel=noopener onclick=\"copyOrd('"+jq(_ob)+"')\">Admin scan ↗</a><button class='mini ob-pill' onclick=closeOrderBox()>✕ Close</button></div></div>";
   h+="<div class=ob-body><div class=ob-left><div class=ob-sec><span>BINS · "+groups.length+"</span><span>BOXES · "+nBox+"</span><span id=obCount>SCANNED · "+nDone+" / "+nBox+"</span><div class=ob-prog><i id=obProg style='width:"+(nBox?Math.round(nDone/nBox*100):0)+"%'></i></div></div>";
   if(!groups.length)h+="<div class=em>No bins listed for this order.</div>";
@@ -1398,7 +1399,15 @@ function hOpen(n,force){var r=hRange(),k=n+"|"+r.join("|");S.hv={n:n,r:r,k:k};S.
     var ord={};((x&&x.rows)||[]).forEach(function(y){var o=ord[y.order_number];if(!o||y.day>=o.day)ord[y.order_number]=Object.assign({},y,{done:y.done||(o&&o.done),done_at:y.done_at||(o&&o.done_at)});else if(y.done){o.done=true;o.done_at=o.done_at||y.done_at;}});
     HS.sc[k]=Object.keys(ord).map(function(on){var y=ord[on],sn=y.snapshot||{};var o=Object.assign({},sn,{order_number:on,raw:y.raw,graded:y.graded,total_bins:sn.total_bins||y.bins,order_kind:sn.order_kind||y.order_kind,
       scanner:y.scanner,day:y.day,done:!!y.done,done_at:y.done_at,hist:true,stale:false});HS.om[on]=o;return o;});
-    render();}).catch(function(e){HS.sc[k]=[];toast("History: "+(e.message||e));render();});}
+    render();hAutoBoxes(n,k);}).catch(function(e){HS.sc[k]=[];toast("History: "+(e.message||e));render();});}
+/* Orders saved without boxes: look them up now and remember them on that day (once per page open) */
+var _hBoxTried={};
+function hAutoBoxes(n,k,manual){var list=HS.sc[k]||[],by={};list.forEach(function(o){if(manual||!parseBoxes(o.boxes_by_bin).some(function(g){return g.boxes.length;}))(by[o.day]=by[o.day]||[]).push(o.order_number);});
+  var days=Object.keys(by);if(!days.length){if(manual)toast("All orders already have boxes saved");return;}if(_hBoxTried[k]&&!manual)return;_hBoxTried[k]=1;
+  if(manual)toast("Saving boxes for "+list.length+" orders…");
+  Promise.all(days.map(function(d){return rpc("saveDayBoxes",[d,by[d]]);})).then(function(rs){var sv=0,w="";rs.forEach(function(x){if(x&&x.error)throw new Error(x.error);sv+=x.boxes||0;if(x.warning)w=x.warning;});
+    if(sv){delete HS.sc[k];if(S.hv&&S.hv.k===k)hOpen(n,true);}
+    if(manual||sv||w)toast(sv?"Saved boxes for "+sv+" order"+(sv>1?"s":""):(w||"No boxes found in Metabase for these orders"));}).catch(function(e){if(manual)err("Save boxes failed: "+(e.message||e));});}
 function hSheetHTML(){
   var n=S.hv.n,list=HS.sc[S.hv.k],c=scColor(n),pf=PROFILES[n]||{},lbl=HS.p==="day"?hDay(S.hv.r[0]):hLabel(S.hv.r);
   var bimg=pf.banner?";background-image:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.15) 60%,rgba(0,0,0,.45)),url("+pf.banner+");background-size:cover;background-position:center":"";
@@ -1406,7 +1415,7 @@ function hSheetHTML(){
   var tc=T.r+T.g,pct=tc?Math.round(T.d/tc*100):0;
   var h="<div class=sheet><div class='sh-head"+(isLight(c)&&!pf.banner?" lt":"")+(pf.banner?" has-ban":"")+"' style='background-color:"+c+bimg+"'><div class=sh-who>"+avatarHTML(n,"sh-av")+"<div><div class=sh-name>"+esc(n)+"</div><div class=sh-hl>HISTORY · "+esc(lbl)+"</div></div></div><div class=sh-stats>"+
     "<div>ORDERS<b>"+T.o+"</b></div><div>RAW<b>"+T.r+"</b></div><div>GRADED<b>"+T.g+"</b></div><div>TOTAL<b>"+tc+"</b></div><div>SCANNED<b>"+T.d+"</b></div><div>DONE<b>"+pct+"%</b></div></div>"+
-    "<div class=sh-acts><button class='sh-x refbtn"+(_refreshing?" refing":"")+"' onclick=refreshNow()"+(_refreshing?" disabled":"")+"><span class=refi>⟳</span> "+(_refreshing?"Refreshing…":"Refresh")+"</button><button class=sh-x onclick=closeSheet() title='Close (Esc)'>✕ Close</button></div></div>"+
+    "<div class=sh-acts><button class=sh-btn onclick=\"hAutoBoxes('"+jq(n)+"',S.hv.k,true)\" title='Look up every order&#39;s boxes in Metabase now and save them on this day'>⤓ Save boxes now</button><button class='sh-x refbtn"+(_refreshing?" refing":"")+"' onclick=refreshNow()"+(_refreshing?" disabled":"")+"><span class=refi>⟳</span> "+(_refreshing?"Refreshing…":"Refresh")+"</button><button class=sh-x onclick=closeSheet() title='Close (Esc)'>✕ Close</button></div></div>"+
     "<div class=sh-prog><i style='width:"+pct+"%'></i></div><div class=sh-body><div style='overflow:auto'>";
   if(!list)h+="<div class=ld>Loading "+esc(n)+"'s history…</div>";
   else if(!list.length)h+="<div class=ld>No orders saved for this period.</div>";
@@ -1420,7 +1429,7 @@ function hSheetHTML(){
     h+="</tbody><tfoot><tr><td>TOTAL</td>"+(multi?"<td></td>":"")+"<td>"+T.o+" orders</td><td>"+Object.keys(bins).length+" bins</td><td></td><td class=r>"+T.r+"</td><td class=r>"+T.g+"</td><td class=r>"+tc+"</td><td colspan=3 style='color:#22c55e'>"+T.dn+" of "+T.o+" done · "+T.d+" cards scanned</td><td></td></tr></tfoot></table>";}
   h+="</div><div class=binsbox><div class=sec-t>BINS · "+Object.keys(bins).length+"</div>";
   Object.keys(bins).sort().forEach(function(b){h+="<div class=binrow><span style='color:#86b4f7'>#"+esc(b)+"</span></div>";});
-  h+="<div class=legend style='margin-top:14px'>Click an order to see its bins and boxes as saved that day.</div></div></div></div>";
+  h+="<div class=legend style='margin-top:14px'>Click an order to see its bins and boxes as saved that day. Boxes are saved automatically every weekday at 5:30 PM.</div></div></div></div>";
   return h;
 }
 function rA(){

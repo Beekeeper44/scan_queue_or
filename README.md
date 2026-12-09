@@ -67,3 +67,11 @@ On HISTORY → Day, a past day shows **⤓ Fill this day**. It adds that day's o
 (using their `assigned_at` / `done_at` time stamps), then pulls each order's boxes and box statuses from the
 status lookup question (`STATUS_LOOKUP_QUESTION_ID`). Rows already saved for the day are kept. Box statuses are
 today's, not the ones from that day.
+
+### Boxes saved every weekday at 5:30 PM
+`vercel.json` runs `/api/cron-boxes` Monday–Friday at 01:30 UTC (5:30 PM Pacific in winter, 6:30 PM in summer).
+It logs every order on a list today and saves each order's current bins, boxes and box statuses on today's History row.
+Boxes come from question 2636 for orders still pending scan, and from `STATUS_LOOKUP_QUESTION_ID` for the rest,
+so set that env var or orders that moved past Pending Scan won't get boxes. Optional: set `CRON_SECRET` in Vercel.
+Opening a scanner on HISTORY also saves boxes for any order that has none yet; **⤓ Save boxes now** does it on demand.
+Run it by hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron-boxes?force=1`.

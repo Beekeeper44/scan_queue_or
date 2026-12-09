@@ -1,6 +1,7 @@
 // Single RPC endpoint. Function names match the old Apps Script backend,
 // so the UI logic carried over unchanged.
 const mb = require('../lib/metabase');
+const { saveBoxes } = require('../lib/boxsave');
 const db = require('../lib/db');
 
 const DEFAULT_SCANNERS = [
@@ -94,17 +95,18 @@ const FNS = {
     return { rows: await db.getHistoryOrders(scanner, from, to) };
   },
   // One-time fill of a past day (e.g. Dec 7, before box details were saved).
+  // Fill a past day: orders from saved assignments, then their current boxes.
   backfillDay: async (day) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) throw new Error('Bad date');
     const r = await db.backfillDay(day);
-    let boxes = 0;
-    try {
-      for (let i = 0; i < r.orders.length; i += 200) {
-        const live = await mb.fetchLookup(r.orders.slice(i, i + 200));
-        boxes += await db.setDayBoxes(day, live);
-      }
-    } catch (e) { return { success: true, added: r.added, snapshots: r.snapshots, boxes, warning: 'Box lookup failed: ' + e.message }; }
-    return { success: true, added: r.added, snapshots: r.snapshots, boxes, orders: r.orders.length };
+    const b = await saveBoxes(day, r.orders, false);
+    return { success: true, added: r.added, orders: r.orders.length, boxes: b.saved, missing: b.missing, warning: b.warning };
+  },
+  // Remember the boxes for some orders on a day right now (used when a history order has none).
+  saveDayBoxes: async (day, nums) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) throw new Error('Bad date');
+    const b = await saveBoxes(day, (nums || []).slice(0, 500), false);
+    return { success: true, boxes: b.saved, missing: b.missing, warning: b.warning };
   },
   getProfiles: async () => {
     const out = {};
