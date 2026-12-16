@@ -86,3 +86,8 @@ Every open copy of the app checks Neon every 4 seconds (`getSync`, a tiny count 
 only when something changed: claims, assigns, reassigns, unassigns, priorities and Done ticks show up on everyone's
 screen within a few seconds, with a toast for EOD claims. If two people claim the same EOD order, the second one is
 told who already has it. Metabase orders still come in with Refresh / AUTO.
+
+### Scanner page sort
+Default order: P1/P2/P3, then IPD (oldest first), then lowest bin. Click **Bins** to sort by bin (▲, ▼, then back to IPD).
+An order in two or more bins shows as one amber chip, e.g. `#320 / #330`, and sits between its bins:
+320, 320, 320/330, 330, 330/340, 340.

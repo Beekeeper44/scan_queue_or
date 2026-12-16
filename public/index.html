@@ -777,6 +777,15 @@ body.light .h-lbl,body.light .hbv,body.light .hbl{color:#0f172a}
 .bxm .bx-raw{--c:#3b82f6}.bxm .bx-gr{--c:#a78bfa}
 .bxm .bxc{font-size:14px;font-weight:800;padding:4px 12px;border-radius:8px;border:1.5px solid color-mix(in srgb,var(--white) 30%,transparent);color:var(--white)}
 body.light .bxm .bxk{color:color-mix(in srgb,var(--c) 75%,#000)}body.light .bxm .bxc{color:#0f172a}
+.binchips{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.binchip.multi{border:1.5px solid #f59e0b;background:rgba(245,158,11,.14);color:#fcd34d;box-shadow:0 0 8px rgba(245,158,11,.25)}
+.binchip{font-style:normal;font-weight:700;color:#86b4f7;padding:2px 8px;border-radius:6px;border:1px solid rgba(134,180,247,.45);background:rgba(134,180,247,.1)}
+.binmulti,.binalso{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.04em;padding:2px 8px;border-radius:99px;border:1.5px solid #f59e0b;background:rgba(245,158,11,.15);color:#fcd34d;box-shadow:0 0 8px rgba(245,158,11,.25)}
+tr.bingrp td{background:rgba(134,180,247,.08);border-top:2px solid rgba(134,180,247,.4);padding:9px 14px;color:var(--white)}
+tr.bingrp b{color:#86b4f7;font-size:14px;letter-spacing:.06em;margin-right:12px}tr.bingrp span{font-size:12px;font-weight:700}
+tr.rep td{opacity:.6}tr.rep td.keep{opacity:1}
+th.sortable{cursor:pointer;text-decoration:underline dotted}
+body.light tr.bingrp td{color:#0f172a}body.light .binmulti,body.light .binalso{color:#92400e}
 </style>
 </head>
 <body>
@@ -1086,6 +1095,15 @@ function err(m){toast("⚠️ "+m);}
 function fail(e){err(e&&e.message?e.message:String(e));load(true);}
 function busy(m){document.getElementById("mc").innerHTML="<div class=ld>"+esc(m)+"</div>";}
 function closeM(id){document.getElementById(id).style.display="none";}
+/* multi-bin layout on the scanner page: a = bin chips, b = grouped (once, under first bin), c = grouped (repeated under each bin) */
+var SH_BINVIEW="a";
+function binNums(o){return binsOf(o).sort(function(a,b){return Number(a)-Number(b);});}
+function binKey(o){var b=binNums(o);return b.length?("000000"+b[0]).slice(-6)+"|"+b.slice(1).map(function(x){return("000000"+x).slice(-6);}).join(","):"999999";}
+function shBinSort(){S.shSort=S.shSort==="bins"?"bins-desc":S.shSort==="bins-desc"?"":"bins";render();}
+function binCell(o,grp,rep){var bs=binNums(o);if(!bs.length)return"—";
+  if(SH_BINVIEW==="a"||!grp)return "<span class=binchips><i class='binchip"+(bs.length>1?" multi":"")+"' title='"+(bs.length>1?bs.length+" bins":"")+"'>"+bs.map(function(b){return"#"+esc(b);}).join(" / ")+"</i></span>";
+  var others=bs.filter(function(b){return b!==grp;});
+  return "<span class=binchips><i class=binchip>#"+esc(grp)+"</i>"+(others.length?"<i class=binalso>"+(rep?"also in ":"+ also ")+others.map(function(b){return"#"+esc(b);}).join(", ")+"</i>":"")+"</span>";}
 function binsOf(o){var r=[];(o.total_bins||"").split(";").forEach(function(b){var bt=b.replace(/[^0-9A-Za-z]/g,"");if(bt)r.push(bt);});return r;}
 function orderBy(on){if(S.hv&&HS.om[on])return HS.om[on];for(var i=0;i<D.orders.length;i++)if(D.orders[i].order_number===on)return D.orders[i];return HS.om[on]||null;}
 function stCls(s){s=(s||"").toLowerCase();if(s.indexOf("support")>-1)return"sup";if(s.indexOf("release")>-1)return"rel";if(s.indexOf("review")>-1)return"rev";if(s.indexOf("grad")>-1)return"gra";if(s.indexOf("scan")>-1)return"scn";return"";}
@@ -1306,7 +1324,12 @@ function sheetHTML(){
   var sd=scStats(),own=binOwners(),h="";
   if(!S.view||!sd[S.view])return"";
   var n=S.view,d=sd[n],c=scColor(n),tc=d.raw+d.graded,pct=tc?Math.round(d.doneCards/tc*100):0;
-  var list=d.list.slice().sort(function(a,b){var pa=prio(a.order_number)||"p9",pb=prio(b.order_number)||"p9";if(pa!==pb)return pa<pb?-1:1;return b.in_process_days-a.in_process_days;});
+  /* default: priority, then IPD (oldest first), then lowest bin. Bins header switches to bin order. */
+  var bsort=S.shSort||"",bdir=bsort==="bins-desc"?-1:1;
+  var list=d.list.slice().sort(function(a,b){
+    if(bsort){var x=binKey(a),y=binKey(b);if(x!==y)return (x<y?-1:1)*bdir;}
+    var pa=prio(a.order_number)||"p9",pb=prio(b.order_number)||"p9";if(pa!==pb)return pa<pb?-1:1;
+    if(b.in_process_days!==a.in_process_days)return b.in_process_days-a.in_process_days;var x2=binKey(a),y2=binKey(b);return x2===y2?0:(x2<y2?-1:1);});
   var doneN=list.filter(function(o){return D.done[o.order_number];}).length;
   var pf=PROFILES[n]||{},bimg=pf.banner?";background-image:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.15) 60%,rgba(0,0,0,.45)),url("+pf.banner+");background-size:cover;background-position:center":"";
   h+="<div class=sheet><div class='sh-head"+(isLight(c)&&!pf.banner?" lt":"")+(pf.banner?" has-ban":"")+"' style='background-color:"+c+bimg+"'><div class=sh-who>"+avatarHTML(n,"sh-av")+"<div class=sh-name>"+esc(n)+"</div><button class=sh-edit onclick=\"openProfile('"+jq(n)+"')\" title='Edit photo, banner color or banner photo'>✎ Edit</button></div><div class=sh-stats>"+
@@ -1316,14 +1339,23 @@ function sheetHTML(){
   if(!list.length)h+="<div class=ld>No orders assigned.</div>";
   else{
     var isEOD=n==="EOD";
-    h+="<table class=ot><thead><tr><th class=c>Done</th><th>Order</th>"+(isEOD?"<th class=c>Claim</th>":"")+"<th>Bins</th><th class=r>Raw</th><th class=r>Graded</th><th>Name</th><th>Category</th><th class=c>IPD</th><th>Priority</th><th>Scanned</th><th></th></tr></thead><tbody>";
-    list.forEach(function(o){var on=o.order_number,dn=!!D.done[on],pri=prio(on),split=o.raw>0&&o.graded>0;
-      var rc=(pri==="p1"?" r-p1":pri==="p2"?" r-p2":pri==="p3"?" r-p3":"")+(split?" r-split":"");
-      h+="<tr class='rowo "+(dn?"done":"")+rc+"' onclick=\"rowOpen(event,'"+jq(on)+"')\"><td class='c keep'><input type=checkbox class=rcb style='accent-color:"+c+"' "+(dn?"checked":"")+" onchange=\"toggleDone('"+jq(on)+"',this.checked)\"></td>";
-      h+="<td class=ord>"+ordBoxLink(on)+staleTag(o)+"</td>"+(isEOD?"<td class='c keep'><button class=claimb onclick=\"openClaim('"+jq(on)+"')\" title='Claim this order — it moves to your queue'>✋ Claim</button></td>":"")+"<td>"+esc(o.total_bins)+"</td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td><td>"+esc(o.full_name)+"</td><td>"+catChip(o.category)+"</td>";
-      h+="<td class=c><b style='color:"+(IC[o.in_process_days]||"#6b7480")+"'>"+o.in_process_days+"</b></td><td>"+(pri?"<span class=prtag style='--c:"+PRI[pri].bg+"'>"+PRI[pri].label+"</span>":"")+"</td><td>"+progCell(o)+"</td><td class=keep><button class=mvb title='Unassign' style='border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1);color:#f38a8a' onclick=\"unOne('"+jq(on)+"')\">✕ Unassign</button></td></tr>";});
+    h+="<table class=ot><thead><tr><th class=c>Done</th><th>Order</th>"+(isEOD?"<th class=c>Claim</th>":"")+"<th class=sortable onclick=shBinSort() title='Sort by bin (click again to reverse, third click back to IPD)'>Bins"+(bsort==="bins"?" ▲":bsort==="bins-desc"?" ▼":"")+"</th><th class=r>Raw</th><th class=r>Graded</th><th>Name</th><th>Category</th><th class=c"+(bsort?"":" style='text-decoration:underline'")+">IPD"+(bsort?"":" ▼")+"</th><th>Priority</th><th>Scanned</th><th></th></tr></thead><tbody>";
+    var rowsOut=[],seen={},lastBin=null,cols=isEOD?12:11;
+    if(bsort&&SH_BINVIEW!=="a"){ /* B / C: group rows under bin headers */
+      var groups={},orderB=[];list.forEach(function(o){var bs=binNums(o);if(!bs.length)bs=["—"];(SH_BINVIEW==="c"?bs:[bs[0]]).forEach(function(b){if(!groups[b]){groups[b]=[];orderB.push(b);}groups[b].push(o);});});
+      orderB.sort(function(a,b){return (a==="—")-(b==="—")||(Number(a)-Number(b))*bdir;});
+      orderB.forEach(function(b){var g=groups[b],cards=g.reduce(function(t,o){return t+o.raw+o.graded;},0);
+        h+="<tr class=bingrp><td colspan="+cols+"><b>BIN #"+esc(b)+"</b><span>"+g.length+" order"+(g.length===1?"":"s")+" · "+cards+" cards</span></td></tr>";
+        g.forEach(function(o){rowsOut.push(o);shRow(o,b,!!seen[o.order_number]);seen[o.order_number]=1;});});
+    }else list.forEach(function(o){shRow(o,null,false);});
     h+="</tbody></table>";
   }
+  function shRow(o,grpBin,repeat){
+    (function(){var on=o.order_number,dn=!!D.done[on],pri=prio(on),split=o.raw>0&&o.graded>0;
+      var rc=(pri==="p1"?" r-p1":pri==="p2"?" r-p2":pri==="p3"?" r-p3":"")+(split?" r-split":"");
+      h+="<tr class='rowo "+(dn?"done":"")+rc+(repeat?" rep":"")+"' onclick=\"rowOpen(event,'"+jq(on)+"')\"><td class='c keep'><input type=checkbox class=rcb style='accent-color:"+c+"' "+(dn?"checked":"")+" onchange=\"toggleDone('"+jq(on)+"',this.checked)\"></td>";
+      h+="<td class=ord>"+ordBoxLink(on)+staleTag(o)+"</td>"+(isEOD?"<td class='c keep'><button class=claimb onclick=\"openClaim('"+jq(on)+"')\" title='Claim this order — it moves to your queue'>✋ Claim</button></td>":"")+"<td>"+binCell(o,grpBin,repeat)+"</td><td class='r"+(o.raw>0?" c-raw":"")+"'>"+o.raw+"</td><td class='r"+(o.graded>0?" c-gr":"")+"'>"+o.graded+"</td><td>"+esc(o.full_name)+"</td><td>"+catChip(o.category)+"</td>";
+      h+="<td class=c><b style='color:"+(IC[o.in_process_days]||"#6b7480")+"'>"+o.in_process_days+"</b></td><td>"+(pri?"<span class=prtag style='--c:"+PRI[pri].bg+"'>"+PRI[pri].label+"</span>":"")+"</td><td>"+progCell(o)+"</td><td class=keep><button class=mvb title='Unassign' style='border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1);color:#f38a8a' onclick=\"unOne('"+jq(on)+"')\">✕ Unassign</button></td></tr>";})();}
   h+="</div><div class=binsbox><div class=sec-t>BINS NEEDED · "+Object.keys(d.bins).length+"</div>";
   var bl=Object.keys(d.bins).sort(function(a,b){return Number(a)-Number(b);});
   if(!bl.length)h+="<div class=em>No bins.</div>";
