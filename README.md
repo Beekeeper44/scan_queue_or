@@ -68,10 +68,21 @@ On HISTORY → Day, a past day shows **⤓ Fill this day**. It adds that day's o
 status lookup question (`STATUS_LOOKUP_QUESTION_ID`). Rows already saved for the day are kept. Box statuses are
 today's, not the ones from that day.
 
-### Boxes saved every weekday at 5:30 PM
-`vercel.json` runs `/api/cron-boxes` Monday–Friday at 01:30 UTC (5:30 PM Pacific in winter, 6:30 PM in summer).
+### Boxes saved every weekday at 7 PM
+`vercel.json` runs `/api/cron-boxes` Monday–Friday at 03:00 UTC (7 PM Pacific in winter, 8 PM in summer).
 It logs every order on a list today and saves each order's current bins, boxes and box statuses on today's History row.
 Boxes come from question 2636 for orders still pending scan, and from `STATUS_LOOKUP_QUESTION_ID` for the rest,
 so set that env var or orders that moved past Pending Scan won't get boxes. Optional: set `CRON_SECRET` in Vercel.
 Opening a scanner on HISTORY also saves boxes for any order that has none yet; **⤓ Save boxes now** does it on demand.
 Run it by hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron-boxes?force=1`.
+
+### Raw / graded per box (v8.8)
+`pending_scan_v8.8.sql` and `order_status_lookup.sql` (v2) add each box's raw and graded counts:
+`1745 (2, 0 scanned, 2 raw, 0 graded, pending_scan)`. The order pop-up shows them as RAW (blue) and GRADED (purple)
+pills next to the card count. With the older queries the box just shows its card count.
+
+### Live sync
+Every open copy of the app checks Neon every 4 seconds (`getSync`, a tiny count + last-change check) and redraws
+only when something changed: claims, assigns, reassigns, unassigns, priorities and Done ticks show up on everyone's
+screen within a few seconds, with a toast for EOD claims. If two people claim the same EOD order, the second one is
+told who already has it. Metabase orders still come in with Refresh / AUTO.

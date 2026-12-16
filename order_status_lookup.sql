@@ -1,11 +1,11 @@
-/*  Scan Queue — Order status lookup (Snowflake APP_PROD)   [v1]
+/*  Scan Queue — Order status lookup (Snowflake APP_PROD)   [v2]
     -----------------------------------------------------------------------
     For orders that LEFT the Pending Scan question (their status moved on).
     The app passes the order numbers it still has assigned:
       {{order_numbers}}  Text variable, comma separated, e.g. 24455677,24540906
     Returns each order's live status and its boxes with how many cards are
     scanned (a scan_picture log exists for the card) and each box's status:
-      boxes_by_bin = "#209: 48 (3, 3 scanned, pending_slabbing), 1342 (10, 4 scanned, pending_scan)"
+      boxes_by_bin = "#209: 48 (3, 3 scanned, 0 raw, 3 graded, pending_slabbing)"
       all_scanned  = TRUE when every card in the order has been scanned
     -----------------------------------------------------------------------  */
 WITH
@@ -27,7 +27,7 @@ links AS (
     AND  NOT COALESCE(_SNOWFLAKE_DELETED, FALSE)
 ),
 cards AS (
-  SELECT l.order_id, c.id AS card_id, c.box_id, c.storage_bin_id
+  SELECT l.order_id, c.id AS card_id, c.box_id, c.storage_bin_id, c.is_pre_graded
   FROM   links l
   JOIN   APP_PROD.ADMIN.CARDS c ON c.id = l.card_id
   WHERE  NOT COALESCE(c._SNOWFLAKE_DELETED, FALSE)
@@ -49,7 +49,9 @@ boxes AS (
 per_box AS (
   SELECT c.order_id, c.box_id, b.bin_id, b.box_status,
          COUNT(DISTINCT c.card_id)                                          AS box_cards,
-         COUNT(DISTINCT CASE WHEN s.card_id IS NOT NULL THEN c.card_id END) AS box_scanned
+         COUNT(DISTINCT CASE WHEN s.card_id IS NOT NULL THEN c.card_id END) AS box_scanned,
+         COUNT(DISTINCT CASE WHEN c.is_pre_graded = FALSE THEN c.card_id END) AS box_raw,
+         COUNT(DISTINCT CASE WHEN c.is_pre_graded = TRUE  THEN c.card_id END) AS box_graded
   FROM   cards c
   LEFT   JOIN boxes   b ON b.id = c.box_id
   LEFT   JOIN scanned s ON s.card_id = c.card_id
@@ -58,7 +60,8 @@ per_box AS (
 ),
 per_bin AS (
   SELECT order_id, COALESCE('#' || bin_id::varchar, 'No bin') AS bin_label, COALESCE(bin_id, 999999999) AS bin_sort,
-         LISTAGG(box_id::varchar || ' (' || box_cards || ', ' || box_scanned || ' scanned'
+         LISTAGG(box_id::varchar || ' (' || box_cards || ', ' || box_scanned || ' scanned, '
+                 || box_raw || ' raw, ' || box_graded || ' graded'
                  || COALESCE(', ' || box_status, '') || ')', ', ') WITHIN GROUP (ORDER BY box_id) AS boxes
   FROM   per_box
   GROUP  BY order_id, bin_id

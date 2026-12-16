@@ -68,7 +68,11 @@ const FNS = {
   },
   reassignOrder: async (on, from, to) => {
     const n = await db.reassign(on, from, to);
-    if (!n) return { error: 'Order not found for ' + from };
+    if (!n) {
+      const now = await db.whoHas(on);
+      if (now && from === 'EOD') return { error: on + ' was already claimed by ' + now, taken: now };
+      return { error: now ? on + ' is now with ' + now : 'Order not found for ' + from, taken: now };
+    }
     return { success: true };
   },
   bulkReassignOrders: async (moves, to) => ({ success: true, moved: await db.bulkReassign(moves || [], to) }),
@@ -107,6 +111,14 @@ const FNS = {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) throw new Error('Bad date');
     const b = await saveBoxes(day, (nums || []).slice(0, 500), false);
     return { success: true, boxes: b.saved, missing: b.missing, warning: b.warning };
+  },
+  // Polled every few seconds by every open app: returns the assignments only when they changed.
+  getSync: async (v) => {
+    const cur = await db.getSync();
+    if (cur === v) return { v: cur, same: true };
+    const assignments = {}, priorities = {}, done = {};
+    (await db.getRows()).forEach(r => { assignments[r.order_number] = r.scanner; if (r.priority) priorities[r.order_number] = r.priority; if (r.done) done[r.order_number] = true; });
+    return { v: cur, assignments, priorities, done };
   },
   getProfiles: async () => {
     const out = {};
