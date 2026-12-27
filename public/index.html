@@ -786,6 +786,8 @@ tr.bingrp b{color:#86b4f7;font-size:14px;letter-spacing:.06em;margin-right:12px}
 tr.rep td{opacity:.6}tr.rep td.keep{opacity:1}
 th.sortable{cursor:pointer;text-decoration:underline dotted}
 body.light tr.bingrp td{color:#0f172a}body.light .binmulti,body.light .binalso{color:#92400e}
+#sessBar{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2000;background:#1a0f0f;border:1.5px solid #ef4444;box-shadow:0 0 18px rgba(239,68,68,.35);color:#fff;font-weight:700;padding:12px 16px;border-radius:12px;display:flex;gap:14px;align-items:center}
+#sessBar button{font:inherit;font-weight:800;color:#fff;background:rgba(57,255,20,.15);border:1.5px solid #39ff14;border-radius:99px;padding:6px 14px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -815,21 +817,34 @@ body.light tr.bingrp td{color:#0f172a}body.light .binmulti,body.light .binalso{c
    server says Metabase / Neon aren't configured yet.
    ============================================================ */
 var DEMO=false;
-function rpc(fn,args){
+var _askingPass=false,_everOK=false;
+function rpc(fn,args,bg){
   if(DEMO)return new Promise(function(ok){setTimeout(function(){ok(mockCall(fn,args||[]));},120);});
   var pass="";try{pass=sessionStorage.getItem("sq_pass")||"";}catch(e){}
   return fetch("/api/rpc",{method:"POST",headers:{"Content-Type":"application/json","x-app-pass":pass},body:JSON.stringify({fn:fn,args:args||[]})})
-    .catch(function(){return{status:404};})
+    .catch(function(){ /* network blip: never switch a live app to demo data */
+      if(!_everOK&&!bg)return{status:404};throw new Error("Network error — check the connection");})
     .then(function(r){
-      if(r.status===404){DEMO=true;document.getElementById("demoTag").style.display="inline-block";return mockCall(fn,args||[]);}
-      if(r.status===401){var p=prompt("Scan Queue password");if(p===null)throw new Error("Password required");try{sessionStorage.setItem("sq_pass",p);}catch(e){}return rpc(fn,args);}
+      if(r.status===404&&!_everOK){DEMO=true;document.getElementById("demoTag").style.display="inline-block";return mockCall(fn,args||[]);}
+      if(r.status===401)return r.text().then(function(t){var j=null;try{j=JSON.parse(t);}catch(e){}
+        /* only our own APP_PASSWORD check asks for the password */
+        if(j&&j.error==="Password required"){
+          if(bg||_askingPass)throw new Error("Password required");
+          _askingPass=true;var p=prompt("Scan Queue password");_askingPass=false;
+          if(p===null)throw new Error("Password required");try{sessionStorage.setItem("sq_pass",p);}catch(e){}return rpc(fn,args);}
+        /* anything else is Vercel's own sign-in (Deployment Protection) running out */
+        sessionExpired();throw new Error("Vercel sign-in expired — reload the page");});
       return r.json().catch(function(){throw new Error("Server returned "+r.status);}).then(function(j){
         if(j&&j.demo){DEMO=true;document.getElementById("demoTag").style.display="inline-block";return mockCall(fn,args||[]);}
         if(!r.ok||!j||j.ok===false)throw new Error((j&&j.error)||("HTTP "+r.status));
-        return j.result;
+        _everOK=true;return j.result;
       });
     });
 }
+function sessionExpired(){if(document.getElementById("sessBar"))return;var d=document.createElement("div");d.id="sessBar";
+  d.innerHTML="Your Vercel sign-in for this page ran out, so changes can't be saved. <button onclick='location.reload()'>⟳ Reload page</button>";
+  document.body.appendChild(d);}
+
 
 /* ---------- demo data (only when env vars are missing) ---------- */
 var MOCK=null;
@@ -1134,7 +1149,7 @@ setTimeout(autoArm,0);
 /* LIVE SYNC: every open app checks Neon every 4 s; claims, assigns, Done ticks and unassigns show up on everyone's screen */
 var _syncV=null,_syncBusy=false;
 function liveSync(force){if(DEMO||_syncBusy||!D||!D.assignments)return;if(!force&&document.hidden)return;_syncBusy=true;
-  rpc("getSync",[_syncV]).then(function(r){_syncBusy=false;if(!r||r.error)return;
+  rpc("getSync",[_syncV],true).then(function(r){_syncBusy=false;if(!r||r.error)return;
     if(r.same){_syncV=r.v;return;}
     var a=document.activeElement;if(!force&&a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT")&&a.type!=="checkbox")return; /* don't redraw under someone typing; next tick */
     var first=_syncV===null,old=D.assignments,moved=[];
